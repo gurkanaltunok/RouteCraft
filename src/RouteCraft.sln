@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteCraft.Domain", "RouteCraft.Domain\RouteCraft.Domain.csproj", "{2358D035-1F45-4E48-B826-0AD72659A4F4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteCraft.Application", "RouteCraft.Application\RouteCraft.Application.csproj", "{B970DAD2-2F49-441C-A545-F4E8161F1661}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteCraft.Infrastructure", "RouteCraft.Infrastructure\RouteCraft.Infrastructure.csproj", "{B5432D1E-0704-4479-8412-D32E3FBAD092}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RouteCraft.API", "RouteCraft.API\RouteCraft.API.csproj", "{C5E70ED5-57FE-4766-BACE-5E06108BFF36}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2358D035-1F45-4E48-B826-0AD72659A4F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2358D035-1F45-4E48-B826-0AD72659A4F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2358D035-1F45-4E48-B826-0AD72659A4F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2358D035-1F45-4E48-B826-0AD72659A4F4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B970DAD2-2F49-441C-A545-F4E8161F1661}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B970DAD2-2F49-441C-A545-F4E8161F1661}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B970DAD2-2F49-441C-A545-F4E8161F1661}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B970DAD2-2F49-441C-A545-F4E8161F1661}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B5432D1E-0704-4479-8412-D32E3FBAD092}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B5432D1E-0704-4479-8412-D32E3FBAD092}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B5432D1E-0704-4479-8412-D32E3FBAD092}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B5432D1E-0704-4479-8412-D32E3FBAD092}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C5E70ED5-57FE-4766-BACE-5E06108BFF36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C5E70ED5-57FE-4766-BACE-5E06108BFF36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C5E70ED5-57FE-4766-BACE-5E06108BFF36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C5E70ED5-57FE-4766-BACE-5E06108BFF36}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
