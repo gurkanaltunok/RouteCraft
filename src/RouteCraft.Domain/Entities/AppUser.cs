@@ -1,0 +1,21 @@
+using Microsoft.AspNetCore.Identity;
+
+namespace RouteCraft.Domain.Entities;
+
+public class AppUser : IdentityUser
+{
+    // Additional Properties
+    public string? ProfileImageUrl { get; set; }
+    public string? Bio { get; set; }
+    public DateTime? CommentCooldownUntil { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    // Navigation Properties
+    public ICollection<TravelPlan> CreatedTravelPlans { get; set; } = new List<TravelPlan>();
+    public ICollection<TravelPlanRating> Ratings { get; set; } = new List<TravelPlanRating>();
+    public ICollection<TravelPlanComment> TravelPlanComments { get; set; } = new List<TravelPlanComment>();
+    public ICollection<UserFavoriteTrip> FavoriteTrips { get; set; } = new List<UserFavoriteTrip>();
+    public ICollection<UserGroup> Groups { get; set; } = new List<UserGroup>();
+    public ICollection<GroupComment> GroupComments { get; set; } = new List<GroupComment>();
+}
+
