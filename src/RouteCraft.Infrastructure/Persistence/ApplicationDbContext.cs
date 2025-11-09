@@ -146,7 +146,18 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>
             .HasForeignKey(gc => gc.GroupID)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // --- 5. Implement Unique Constraints ---
+        // --- 5. Configure Primary Keys (if not following convention) ---
+        
+        builder.Entity<TravelPlanComment>()
+            .HasKey(c => c.CommentID);
+            
+        builder.Entity<GroupComment>()
+            .HasKey(gc => gc.GroupCommentID);
+            
+        builder.Entity<TravelPlanRating>()
+            .HasKey(r => r.RatingID);
+
+        // --- 5.1. Implement Unique Constraints ---
 
         // TravelPlanRatings: A user can only rate a specific travel plan once.
         builder.Entity<TravelPlanRating>(entity =>
@@ -171,6 +182,15 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>
             .Property(tp => tp.AverageRating)
             .HasPrecision(3, 2);
 
+        // --- 6.5. Configure Geometry Properties (NetTopologySuite) ---
+        builder.Entity<TravelPlan>()
+            .Property(tp => tp.RoutePath)
+            .HasColumnType("geography");
+
+        builder.Entity<Activity>()
+            .Property(a => a.Location)
+            .HasColumnType("geography");
+
         // --- 7. Apply Global Query Filters (Soft Delete & Comment Status) ---
 
         // Filter out soft-deleted users
@@ -182,9 +202,18 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>
         // Filter out soft-deleted groups
         builder.Entity<Group>().HasQueryFilter(g => !g.IsDeleted);
 
-        // Filter out pending, rejected, or deleted comments (only show approved)
-        builder.Entity<TravelPlanComment>().HasQueryFilter(c => c.Status == CommentStatus.Approved);
-        builder.Entity<GroupComment>().HasQueryFilter(gc => gc.Status == CommentStatus.Approved);
+        // Filter out soft-deleted daily plans
+        builder.Entity<DailyPlan>().HasQueryFilter(dp => !dp.IsDeleted);
+
+        // Filter out soft-deleted activities
+        builder.Entity<Activity>().HasQueryFilter(a => !a.IsDeleted);
+
+        // Filter out soft-deleted ratings
+        builder.Entity<TravelPlanRating>().HasQueryFilter(r => !r.IsDeleted);
+
+        // Filter out pending, rejected, deleted comments (only show approved and not deleted)
+        builder.Entity<TravelPlanComment>().HasQueryFilter(c => c.Status == CommentStatus.Approved && !c.IsDeleted);
+        builder.Entity<GroupComment>().HasQueryFilter(gc => gc.Status == CommentStatus.Approved && !gc.IsDeleted);
     }
 }
 
