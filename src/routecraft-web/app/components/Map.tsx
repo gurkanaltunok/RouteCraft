@@ -8,11 +8,11 @@ import Map from 'react-map-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
 function AppMap() {
-  // Başlangıçta haritanın neresi gösterilsin? (Örn: İstanbul)
+  // Başlangıçta haritanın neresi gösterilsin? (Kıbrıs)
   const [viewState, setViewState] = React.useState({
-    longitude: 28.9784, // Boylam
-    latitude: 41.0082,  // Enlem
-    zoom: 9             // Yakınlaştırma
+    longitude: 33.0,    // Boylam (Kıbrıs)
+    latitude: 35.0,     // Enlem (Kıbrıs)
+    zoom: 8             // Yakınlaştırma
   });
 
   return (
