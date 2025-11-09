@@ -11,6 +11,7 @@ public class GroupComment
     public float? ToxicityScore { get; set; }
     public string AuthorID { get; set; } = string.Empty;
     public int GroupID { get; set; }
+    public bool IsDeleted { get; set; } = false;
 
     // Navigation Properties
     public AppUser Author { get; set; } = null!;

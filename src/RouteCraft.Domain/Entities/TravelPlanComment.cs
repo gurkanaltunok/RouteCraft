@@ -11,6 +11,7 @@ public class TravelPlanComment
     public float? ToxicityScore { get; set; }
     public string AuthorID { get; set; } = string.Empty;
     public int TravelPlanID { get; set; }
+    public bool IsDeleted { get; set; } = false;
 
     // Navigation Properties
     public AppUser Author { get; set; } = null!;

@@ -7,6 +7,7 @@ public class TravelPlanRating
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     public string UserID { get; set; } = string.Empty;
     public int TravelPlanID { get; set; }
+    public bool IsDeleted { get; set; } = false;
 
     // Navigation Properties
     public AppUser User { get; set; } = null!;

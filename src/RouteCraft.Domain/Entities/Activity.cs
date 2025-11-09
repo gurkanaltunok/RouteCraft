@@ -10,6 +10,7 @@ public class Activity
     public string LocationName { get; set; } = string.Empty;
     public Point Location { get; set; } = null!;
     public int DailyPlanID { get; set; }
+    public bool IsDeleted { get; set; } = false;
 
     // Navigation Properties
     public DailyPlan DailyPlan { get; set; } = null!;
