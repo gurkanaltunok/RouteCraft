@@ -1,5 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure;
 using RouteCraft.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,11 +9,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Add DbContext
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        x => x.UseNetTopologySuite()));
+// Add Infrastructure services (Database, External APIs, etc.)
+builder.Services.AddInfrastructure(builder.Configuration);
 
 // Add Identity
 builder.Services.AddIdentity<AppUser, Role>(options =>
@@ -29,9 +26,9 @@ builder.Services.AddIdentity<AppUser, Role>(options =>
     options.User.RequireUniqueEmail = true;
     
     // Lockout settings (Account Lockout)
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15); // 15 dakika kilitli kalacak
-    options.Lockout.MaxFailedAccessAttempts = 5; // 5 başarısız denemeden sonra kilitlenecek
-    options.Lockout.AllowedForNewUsers = true; // Yeni kullanıcılar için de lockout aktif
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.AllowedForNewUsers = true;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
