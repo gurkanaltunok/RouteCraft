@@ -2,6 +2,7 @@
 'use client'; // Bu satır ÇOK ÖNEMLİ! Harita, 'client' bileşeni olmalıdır.
 
 import * as React from 'react';
+// Süslü parantezi kaldırıyoruz, çünkü v7'de default export çalışır.
 import Map from 'react-map-gl';
 
 // Mapbox CSS dosyasını import et (Bu olmazsa harita bozuk görünür)
