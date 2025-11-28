@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
 using RouteCraft.Infrastructure.Services.AI;
@@ -30,6 +31,10 @@ public static class DependencyInjection
                     // Enable NetTopologySuite for spatial data
                     sqlOptions.UseNetTopologySuite();
                 }));
+
+        // Register IApplicationDbContext
+        services.AddScoped<IApplicationDbContext>(provider => 
+            provider.GetRequiredService<ApplicationDbContext>());
 
         // Mapbox API Configuration with Refit
         services.AddRefitClient<IMapboxApi>()
