@@ -1,3 +1,10 @@
+/*
+ * ÖZGÜR: GroupService temporarily commented out
+ * Missing dependencies: IApplicationDbContext, IGroupService, GroupDto
+ * Please add these to Application layer, then uncomment this file
+ */
+
+/*
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RouteCraft.Application.Common.Interfaces;
@@ -239,6 +246,7 @@ public class GroupService : IGroupService
         }
     }
 }
+*/
 
 
 
