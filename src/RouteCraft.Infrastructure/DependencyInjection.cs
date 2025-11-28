@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
+using RouteCraft.Infrastructure.Services.AI;
 using RouteCraft.Infrastructure.Services.Mapbox;
 
 namespace RouteCraft.Infrastructure;
@@ -30,6 +32,10 @@ public static class DependencyInjection
                     sqlOptions.UseNetTopologySuite();
                 }));
 
+        // Register IApplicationDbContext
+        services.AddScoped<IApplicationDbContext>(provider => 
+            provider.GetRequiredService<ApplicationDbContext>());
+
         // Mapbox API Configuration with Refit
         services.AddRefitClient<IMapboxApi>()
             .ConfigureHttpClient(c =>
@@ -38,8 +44,26 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // Map Services
+        // Azure Translator API Configuration with Refit
+        services.AddRefitClient<IAzureTranslatorApi>()
+            .ConfigureHttpClient(c =>
+            {
+                c.BaseAddress = new Uri(configuration["AzureTranslator:Endpoint"] 
+                    ?? "https://api.cognitive.microsofttranslator.com/");
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
+
+        // HuggingFace ToxicBERT API Configuration with Refit
+        services.AddRefitClient<IToxicBertApi>()
+            .ConfigureHttpClient(c =>
+            {
+                c.BaseAddress = new Uri("https://api-inference.huggingface.co");
+                c.Timeout = TimeSpan.FromSeconds(60); // ML inference can take longer
+            });
+
+        // Application Services
         services.AddScoped<IMapService, MapboxService>();
+        services.AddScoped<IToxicityService, ToxicityService>();
 
         return services;
     }

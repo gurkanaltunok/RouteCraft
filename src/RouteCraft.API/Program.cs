@@ -1,13 +1,19 @@
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure;
 using RouteCraft.Infrastructure.Persistence;
+using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Add MediatR for CQRS pattern
+builder.Services.AddMediatR(cfg => 
+    cfg.RegisterServicesFromAssembly(Assembly.Load("RouteCraft.Application")));
 
 // Add Infrastructure services (Database, External APIs, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -42,6 +48,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
 
 var summaries = new[]
 {

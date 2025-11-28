@@ -1,0 +1,99 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using RouteCraft.Application.Common.Interfaces;
+using RouteCraft.Application.Common.Interfaces.Services;
+using RouteCraft.Application.DTOs;
+using RouteCraft.Application.Features.Comments.Commands;
+using RouteCraft.Domain.Entities;
+
+namespace RouteCraft.Application.Features.Comments.Commands;
+
+public class CreateGroupCommentCommandHandler : IRequestHandler<CreateGroupCommentCommand, GroupCommentDto>
+{
+    private readonly IApplicationDbContext _context;
+    private readonly IToxicityService _toxicityService;
+    private readonly ILogger<CreateGroupCommentCommandHandler> _logger;
+
+    public CreateGroupCommentCommandHandler(
+        IApplicationDbContext context,
+        IToxicityService toxicityService,
+        ILogger<CreateGroupCommentCommandHandler> logger)
+    {
+        _context = context;
+        _toxicityService = toxicityService;
+        _logger = logger;
+    }
+
+    public async Task<GroupCommentDto> Handle(
+        CreateGroupCommentCommand request, 
+        CancellationToken cancellationToken)
+    {
+        // Step 1: Validate Group exists
+        var group = await _context.Groups
+            .FirstOrDefaultAsync(g => g.GroupID == request.GroupID, cancellationToken);
+
+        if (group == null)
+        {
+            throw new InvalidOperationException($"Group with ID {request.GroupID} does not exist.");
+        }
+
+        // Step 2: Validate User exists
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
+
+        if (user == null)
+        {
+            throw new InvalidOperationException($"User with ID {request.UserId} does not exist.");
+        }
+
+        // Step 3: Analyze toxicity using AI service
+        _logger.LogInformation("Analyzing toxicity for comment from user {UserId} on Group {GroupId}", 
+            request.UserId, request.GroupID);
+
+        var toxicityResult = await _toxicityService.AnalyzeTextAsync(request.Text, cancellationToken);
+
+        if (!toxicityResult.IsSuccess)
+        {
+            _logger.LogWarning("Toxicity analysis failed for comment: {Error}", toxicityResult.ErrorMessage);
+            // Continue anyway, but set status to Pending for manual review
+        }
+
+        // Step 4: Create comment with toxicity analysis results
+        var comment = new GroupComment
+        {
+            Text = request.Text,
+            AuthorID = request.UserId,
+            GroupID = request.GroupID,
+            ToxicityScore = toxicityResult.IsSuccess ? toxicityResult.ToxicityScore : null,
+            Status = toxicityResult.IsSuccess ? toxicityResult.RecommendedStatus : Domain.Enums.CommentStatus.Pending,
+            Timestamp = DateTime.UtcNow,
+            IsDeleted = false
+        };
+
+        _context.GroupComments.Add(comment);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Group comment created successfully: CommentID={CommentID}, ToxicityScore={Score}, Status={Status}, Language={Language}",
+            comment.GroupCommentID,
+            comment.ToxicityScore,
+            comment.Status,
+            toxicityResult.DetectedLanguage);
+
+        // Step 5: Return DTO
+        return new GroupCommentDto
+        {
+            GroupCommentID = comment.GroupCommentID,
+            Text = comment.Text,
+            Timestamp = comment.Timestamp,
+            Status = comment.Status,
+            ToxicityScore = comment.ToxicityScore,
+            AuthorID = comment.AuthorID,
+            AuthorName = user.UserName,
+            AuthorEmail = user.Email,
+            GroupID = comment.GroupID
+        };
+    }
+}
+

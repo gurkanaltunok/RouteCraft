@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Domain.Enums;
 
@@ -8,7 +9,7 @@ namespace RouteCraft.Infrastructure.Persistence;
 
 // Using IdentityDbContext with our custom User and Role classes
 // <AppUser, Role, string> -> User, Role, Primary Key Type of User/Role
-public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>
+public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IApplicationDbContext
 {
     // 1. Declare DbSet Properties for ALL entities
     public DbSet<TravelPlan> TravelPlans { get; set; } = default!;
