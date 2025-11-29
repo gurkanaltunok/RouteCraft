@@ -1,0 +1,14 @@
+using RouteCraft.Application.DTOs;
+
+namespace RouteCraft.Application.Common.Interfaces.Services;
+
+public interface IGroupService
+{
+    Task<GroupDto> CreateGroupAsync(CreateGroupDto createGroupDto, CancellationToken cancellationToken = default);
+    Task<GroupDto?> GetGroupByIdAsync(int groupId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<GroupDto>> GetAllGroupsAsync(CancellationToken cancellationToken = default);
+    Task<bool> JoinGroupAsync(string userId, int groupId, CancellationToken cancellationToken = default);
+    Task<bool> LeaveGroupAsync(string userId, int groupId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<UserGroupDto>> GetGroupMembersAsync(int groupId, CancellationToken cancellationToken = default);
+}
+

@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Refit;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
+using RouteCraft.Infrastructure.Services;
 using RouteCraft.Infrastructure.Services.Mapbox;
 
 namespace RouteCraft.Infrastructure;
@@ -37,6 +39,14 @@ public static class DependencyInjection
                 c.BaseAddress = new Uri("https://api.mapbox.com");
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
+
+        // Register ApplicationDbContext as IApplicationDbContext
+        services.AddScoped<IApplicationDbContext>(provider => 
+            provider.GetRequiredService<ApplicationDbContext>());
+
+        // Application Services
+        services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IGroupCommentService, GroupCommentService>();
 
         // Map Services
         services.AddScoped<IMapService, MapboxService>();
