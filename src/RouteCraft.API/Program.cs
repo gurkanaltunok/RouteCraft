@@ -5,20 +5,24 @@ using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// ==========================================
+// 1. SERVİSLERİN EKLENMESİ (Builder)
+// ==========================================
+
+// Controller servisi (Senin yazdığın Controller'ların çalışması için şart)
 builder.Services.AddControllers();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Add MediatR for CQRS pattern
+// MediatR (CQRS pattern için)
 builder.Services.AddMediatR(cfg => 
     cfg.RegisterServicesFromAssembly(Assembly.Load("RouteCraft.Application")));
 
-// Add Infrastructure services (Database, External APIs, etc.)
+// Infrastructure services (Database, External APIs, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Add Identity
+// Identity (Kullanıcı Yönetimi)
 builder.Services.AddIdentity<AppUser, Role>(options =>
 {
     // Password settings
@@ -31,7 +35,7 @@ builder.Services.AddIdentity<AppUser, Role>(options =>
     // User settings
     options.User.RequireUniqueEmail = true;
     
-    // Lockout settings (Account Lockout)
+    // Lockout settings
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.AllowedForNewUsers = true;
@@ -40,7 +44,10 @@ builder.Services.AddIdentity<AppUser, Role>(options =>
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ==========================================
+// 2. UYGULAMA AYARLARI (Pipeline)
+// ==========================================
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -51,31 +58,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
+// Senin Controller'larını haritala (Route et)
 app.MapControllers();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
-
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

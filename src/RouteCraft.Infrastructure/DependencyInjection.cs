@@ -5,7 +5,8 @@ using Refit;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
-using RouteCraft.Infrastructure.Services.AI;
+using RouteCraft.Infrastructure.Services;     // Senin Servislerin için
+using RouteCraft.Infrastructure.Services.AI;  // Arkadaşının AI Servisleri için
 using RouteCraft.Infrastructure.Services.Mapbox;
 
 namespace RouteCraft.Infrastructure;
@@ -32,11 +33,15 @@ public static class DependencyInjection
                     sqlOptions.UseNetTopologySuite();
                 }));
 
-        // Register IApplicationDbContext
+        // Register IApplicationDbContext (Tek seferde kaydediyoruz)
         services.AddScoped<IApplicationDbContext>(provider => 
             provider.GetRequiredService<ApplicationDbContext>());
 
-        // Mapbox API Configuration with Refit
+        // ---------------------------------------------------------
+        // EXTERNAL API CLIENTS (Refit)
+        // ---------------------------------------------------------
+
+        // Mapbox API Configuration
         services.AddRefitClient<IMapboxApi>()
             .ConfigureHttpClient(c =>
             {
@@ -44,7 +49,7 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // Azure Translator API Configuration with Refit
+        // Azure Translator API Configuration (Main'den geldi)
         services.AddRefitClient<IAzureTranslatorApi>()
             .ConfigureHttpClient(c =>
             {
@@ -53,19 +58,26 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // HuggingFace ToxicBERT API Configuration with Refit
+        // HuggingFace ToxicBERT API Configuration (Main'den geldi)
         services.AddRefitClient<IToxicBertApi>()
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri("https://api-inference.huggingface.co");
-                c.Timeout = TimeSpan.FromSeconds(60); // ML inference can take longer
+                c.Timeout = TimeSpan.FromSeconds(60);
             });
 
-        // Application Services
+        // ---------------------------------------------------------
+        // APPLICATION SERVICES
+        // ---------------------------------------------------------
+
+        // Community Module Services (Senin Eklediklerin)
+        services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IGroupCommentService, GroupCommentService>();
+
+        // Core Infrastructure Services (Main'den gelenler)
         services.AddScoped<IMapService, MapboxService>();
         services.AddScoped<IToxicityService, ToxicityService>();
 
         return services;
     }
 }
-
