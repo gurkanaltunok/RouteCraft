@@ -1,19 +1,28 @@
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure;
 using RouteCraft.Infrastructure.Persistence;
+using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// ==========================================
+// 1. SERVİSLERİN EKLENMESİ (Builder)
+// ==========================================
+
+// Controller servisi (Senin yazdığın Controller'ların çalışması için şart)
 builder.Services.AddControllers();
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Add Infrastructure services (Database, External APIs, etc.)
+// MediatR (CQRS pattern için)
+builder.Services.AddMediatR(cfg => 
+    cfg.RegisterServicesFromAssembly(Assembly.Load("RouteCraft.Application")));
+
+// Infrastructure services (Database, External APIs, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Add Identity
+// Identity (Kullanıcı Yönetimi)
 builder.Services.AddIdentity<AppUser, Role>(options =>
 {
     // Password settings
@@ -26,7 +35,7 @@ builder.Services.AddIdentity<AppUser, Role>(options =>
     // User settings
     options.User.RequireUniqueEmail = true;
     
-    // Lockout settings (Account Lockout)
+    // Lockout settings
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.AllowedForNewUsers = true;
@@ -35,7 +44,10 @@ builder.Services.AddIdentity<AppUser, Role>(options =>
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ==========================================
+// 2. UYGULAMA AYARLARI (Pipeline)
+// ==========================================
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -46,6 +58,7 @@ app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
+// Senin Controller'larını haritala (Route et)
 app.MapControllers();
 
 app.Run();

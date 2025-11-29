@@ -5,7 +5,8 @@ using Refit;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
-using RouteCraft.Infrastructure.Services;
+using RouteCraft.Infrastructure.Services;     // Senin Servislerin için
+using RouteCraft.Infrastructure.Services.AI;  // Arkadaşının AI Servisleri için
 using RouteCraft.Infrastructure.Services.Mapbox;
 
 namespace RouteCraft.Infrastructure;
@@ -32,7 +33,15 @@ public static class DependencyInjection
                     sqlOptions.UseNetTopologySuite();
                 }));
 
-        // Mapbox API Configuration with Refit
+        // Register IApplicationDbContext (Tek seferde kaydediyoruz)
+        services.AddScoped<IApplicationDbContext>(provider => 
+            provider.GetRequiredService<ApplicationDbContext>());
+
+        // ---------------------------------------------------------
+        // EXTERNAL API CLIENTS (Refit)
+        // ---------------------------------------------------------
+
+        // Mapbox API Configuration
         services.AddRefitClient<IMapboxApi>()
             .ConfigureHttpClient(c =>
             {
@@ -40,18 +49,35 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // Register ApplicationDbContext as IApplicationDbContext
-        services.AddScoped<IApplicationDbContext>(provider => 
-            provider.GetRequiredService<ApplicationDbContext>());
+        // Azure Translator API Configuration (Main'den geldi)
+        services.AddRefitClient<IAzureTranslatorApi>()
+            .ConfigureHttpClient(c =>
+            {
+                c.BaseAddress = new Uri(configuration["AzureTranslator:Endpoint"] 
+                    ?? "https://api.cognitive.microsofttranslator.com/");
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
 
-        // Application Services
+        // HuggingFace ToxicBERT API Configuration (Main'den geldi)
+        services.AddRefitClient<IToxicBertApi>()
+            .ConfigureHttpClient(c =>
+            {
+                c.BaseAddress = new Uri("https://api-inference.huggingface.co");
+                c.Timeout = TimeSpan.FromSeconds(60);
+            });
+
+        // ---------------------------------------------------------
+        // APPLICATION SERVICES
+        // ---------------------------------------------------------
+
+        // Community Module Services (Senin Eklediklerin)
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IGroupCommentService, GroupCommentService>();
 
-        // Map Services
+        // Core Infrastructure Services (Main'den gelenler)
         services.AddScoped<IMapService, MapboxService>();
+        services.AddScoped<IToxicityService, ToxicityService>();
 
         return services;
     }
 }
-
