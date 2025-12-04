@@ -7,3 +7,6 @@ public class CreateGroupDto
     public int ActivityTypeID { get; set; }
 }
 
+
+
+
