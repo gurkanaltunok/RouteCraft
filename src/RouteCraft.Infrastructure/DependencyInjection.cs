@@ -5,9 +5,18 @@ using Refit;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
-using RouteCraft.Infrastructure.Services;     // Senin Servislerin için
-using RouteCraft.Infrastructure.Services.AI;  // Arkadaşının AI Servisleri için
+using RouteCraft.Infrastructure.Services;
+using RouteCraft.Infrastructure.Services.AI;
 using RouteCraft.Infrastructure.Services.Mapbox;
+
+// --- YENİ EKLENEN KÜTÜPHANELER (JWT ve Identity İçin) ---
+using Microsoft.AspNetCore.Identity;
+using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure.Authentication;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 namespace RouteCraft.Infrastructure;
 
@@ -23,23 +32,75 @@ public static class DependencyInjection
         this IServiceCollection services, 
         IConfiguration configuration)
     {
-        // Database Configuration
+        // =========================================================
+        // 1. DATABASE CONFIGURATION (Mevcut)
+        // =========================================================
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
                 sqlOptions =>
                 {
-                    // Enable NetTopologySuite for spatial data
                     sqlOptions.UseNetTopologySuite();
                 }));
 
-        // Register IApplicationDbContext (Tek seferde kaydediyoruz)
         services.AddScoped<IApplicationDbContext>(provider => 
             provider.GetRequiredService<ApplicationDbContext>());
 
-        // ---------------------------------------------------------
-        // EXTERNAL API CLIENTS (Refit)
-        // ---------------------------------------------------------
+        // =========================================================
+        // 2. IDENTITY CONFIGURATION (YENİ EKLENDİ)
+        // =========================================================
+        services.AddIdentity<AppUser, Role>(options =>
+        {
+            // Şifre kuralları (Geliştirme aşaması için biraz esnek bıraktım)
+            options.Password.RequireDigit = false;
+            options.Password.RequiredLength = 6;
+            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequireUppercase = false;
+            options.User.RequireUniqueEmail = true;
+        })
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddDefaultTokenProviders();
+
+        // =========================================================
+        // 3. JWT AUTHENTICATION CONFIGURATION (YENİ EKLENDİ)
+        // =========================================================
+        var jwtSettings = new JwtSettings();
+        configuration.Bind(JwtSettings.SectionName, jwtSettings);
+        services.AddSingleton(Options.Create(jwtSettings));
+
+        services.AddAuthentication(defaultScheme: JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = jwtSettings.Issuer,
+                    ValidAudience = jwtSettings.Audience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey))
+                };
+            });
+
+        // =========================================================
+        // 4. APPLICATION SERVICES
+        // =========================================================
+        
+        // Identity Auth Service (YENİ)
+        services.AddScoped<IIdentityService, IdentityService>();
+
+        // Community Module Services (Senin Eklediklerin - MEVCUT)
+        //services.AddScoped<IGroupService, GroupService>();
+        //services.AddScoped<IGroupCommentService, GroupCommentService>();
+
+        // Core Infrastructure Services (Main'den Gelenler - MEVCUT)
+        services.AddScoped<IMapService, MapboxService>();
+        services.AddScoped<IToxicityService, ToxicityService>();
+
+        // =========================================================
+        // 5. EXTERNAL API CLIENTS (Refit - MEVCUT)
+        // =========================================================
 
         // Mapbox API Configuration
         services.AddRefitClient<IMapboxApi>()
@@ -49,7 +110,7 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // Azure Translator API Configuration (Main'den geldi)
+        // Azure Translator API Configuration
         services.AddRefitClient<IAzureTranslatorApi>()
             .ConfigureHttpClient(c =>
             {
@@ -58,25 +119,13 @@ public static class DependencyInjection
                 c.Timeout = TimeSpan.FromSeconds(30);
             });
 
-        // HuggingFace ToxicBERT API Configuration (Main'den geldi)
+        // HuggingFace ToxicBERT API Configuration
         services.AddRefitClient<IToxicBertApi>()
             .ConfigureHttpClient(c =>
             {
                 c.BaseAddress = new Uri("https://api-inference.huggingface.co");
                 c.Timeout = TimeSpan.FromSeconds(60);
             });
-
-        // ---------------------------------------------------------
-        // APPLICATION SERVICES
-        // ---------------------------------------------------------
-
-        // Community Module Services (Senin Eklediklerin)
-        services.AddScoped<IGroupService, GroupService>();
-        services.AddScoped<IGroupCommentService, GroupCommentService>();
-
-        // Core Infrastructure Services (Main'den gelenler)
-        services.AddScoped<IMapService, MapboxService>();
-        services.AddScoped<IToxicityService, ToxicityService>();
 
         return services;
     }

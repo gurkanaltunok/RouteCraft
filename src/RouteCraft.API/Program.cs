@@ -22,25 +22,7 @@ builder.Services.AddMediatR(cfg =>
 // Infrastructure services (Database, External APIs, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Identity (Kullanıcı Yönetimi)
-builder.Services.AddIdentity<AppUser, Role>(options =>
-{
-    // Password settings
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequiredLength = 8;
-    
-    // User settings
-    options.User.RequireUniqueEmail = true;
-    
-    // Lockout settings
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.AllowedForNewUsers = true;
-})
-.AddEntityFrameworkStores<ApplicationDbContext>();
+
 
 var app = builder.Build();
 
@@ -55,7 +37,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
+app.UseAuthentication();
 app.UseAuthorization();
 
 // Senin Controller'larını haritala (Route et)

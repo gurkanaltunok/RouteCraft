@@ -11,6 +11,7 @@ public class GroupCommentDto
     public float? ToxicityScore { get; set; }
     public string AuthorID { get; set; } = string.Empty;
     public string? AuthorName { get; set; }
+    public string? AuthorEmail { get; set; }
     public int GroupID { get; set; }
 }
 
