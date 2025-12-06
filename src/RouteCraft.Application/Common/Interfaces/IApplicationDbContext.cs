@@ -3,9 +3,6 @@ using RouteCraft.Domain.Entities;
 
 namespace RouteCraft.Application.Common.Interfaces;
 
-/// <summary>
-/// Interface for ApplicationDbContext to be used in Application layer
-/// </summary>
 public interface IApplicationDbContext
 {
     // --- Main Dalından Gelenler (Travel & Core Modülleri) ---
@@ -17,7 +14,6 @@ public interface IApplicationDbContext
     DbSet<UserFavoriteTrip> UserFavoriteTrips { get; }
     
     // --- Ortak ve Senin Modülün (Community Module) ---
-    // ActivityTypes her iki tarafta da vardı, tek satırda tuttuk.
     DbSet<ActivityType> ActivityTypes { get; }
     
     // Senin eklediğin Community tabloları
@@ -25,7 +21,7 @@ public interface IApplicationDbContext
     DbSet<UserGroup> UserGroups { get; }
     DbSet<GroupComment> GroupComments { get; }
     
-    // Identity User tablosu
+    // Identity User tablosu (Auth sisteminden geldi)
     DbSet<AppUser> Users { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

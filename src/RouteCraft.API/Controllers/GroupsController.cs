@@ -1,11 +1,16 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Application.DTOs;
+using System.Security.Claims; // Token'dan ID okumak için gerekli
 
 namespace RouteCraft.API.Controllers;
 
-[ApiController]
+using Microsoft.AspNetCore.Authentication.JwtBearer; // Bu namespace'i eklemeyi unutma
+
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // <-- İŞTE ÇÖZÜM BU
 [Route("api/[controller]")]
+[ApiController]
 public class GroupsController : ControllerBase
 {
     private readonly IGroupService _groupService;
@@ -17,188 +22,102 @@ public class GroupsController : ControllerBase
         _logger = logger;
     }
 
-    /// <summary>
-    /// Create a new group
-    /// </summary>
-    /// <param name="createGroupDto">Group creation data</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Created group</returns>
+    // POST: api/Groups
     [HttpPost]
-    [ProducesResponseType(typeof(GroupDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<GroupDto>> CreateGroup(
-        [FromBody] CreateGroupDto createGroupDto,
-        CancellationToken cancellationToken = default)
+    public async Task<ActionResult<GroupDto>> CreateGroup([FromBody] CreateGroupDto createGroupDto)
     {
         try
         {
-            var group = await _groupService.CreateGroupAsync(createGroupDto, cancellationToken);
+            var group = await _groupService.CreateGroupAsync(createGroupDto);
             return CreatedAtAction(nameof(GetGroupById), new { id = group.GroupID }, group);
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(ex, "Failed to create group: {Message}", ex.Message);
-            return BadRequest(new { message = ex.Message });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error creating group");
-            return StatusCode(500, new { message = "An error occurred while creating the group." });
+            _logger.LogError(ex, "Error creating group");
+            return BadRequest(new { message = ex.Message });
         }
     }
 
-    /// <summary>
-    /// Get a group by ID
-    /// </summary>
-    /// <param name="id">Group ID</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Group details</returns>
+    // GET: api/Groups
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<GroupDto>>> GetAllGroups()
+    {
+        var groups = await _groupService.GetAllGroupsAsync();
+        return Ok(groups);
+    }
+
+    // GET: api/Groups/5
     [HttpGet("{id}")]
-    [ProducesResponseType(typeof(GroupDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<GroupDto>> GetGroupById(
-        int id,
-        CancellationToken cancellationToken = default)
+    public async Task<ActionResult<GroupDto>> GetGroupById(int id)
     {
         try
         {
-            var group = await _groupService.GetGroupByIdAsync(id, cancellationToken);
-            
-            if (group == null)
-            {
-                return NotFound(new { message = $"Group with ID {id} not found." });
-            }
-
+            var group = await _groupService.GetGroupByIdAsync(id);
+            if (group == null) return NotFound(new { message = "Group not found" });
             return Ok(group);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error retrieving group: {GroupId}", id);
-            return StatusCode(500, new { message = "An error occurred while retrieving the group." });
+            return NotFound(new { message = ex.Message });
         }
     }
 
-    /// <summary>
-    /// Get all groups
-    /// </summary>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>List of groups</returns>
-    [HttpGet]
-    [ProducesResponseType(typeof(IEnumerable<GroupDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<IEnumerable<GroupDto>>> GetAllGroups(
-        CancellationToken cancellationToken = default)
+    // POST: api/Groups/5/join
+    [HttpPost("{id}/join")]
+    public async Task<IActionResult> JoinGroup(int id)
     {
+        // GÜVENLİK GÜNCELLEMESİ: UserId'yi parametreden değil, TOKEN'dan alıyoruz.
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
         try
         {
-            var groups = await _groupService.GetAllGroupsAsync(cancellationToken);
-            return Ok(groups);
+            var result = await _groupService.JoinGroupAsync(userId, id);
+            if (!result) return BadRequest(new { message = "Already a member or failed to join." });
+            
+            return Ok(new { message = "Successfully joined the group." });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error retrieving all groups");
-            return StatusCode(500, new { message = "An error occurred while retrieving groups." });
-        }
-    }
-
-    /// <summary>
-    /// Join a group
-    /// </summary>
-    /// <param name="groupId">Group ID</param>
-    /// <param name="userId">User ID</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Success status</returns>
-    [HttpPost("{groupId}/join")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult> JoinGroup(
-        int groupId,
-        [FromQuery] string userId,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var result = await _groupService.JoinGroupAsync(userId, groupId, cancellationToken);
-            
-            if (result)
-            {
-                return Ok(new { message = "Successfully joined the group." });
-            }
-
-            return BadRequest(new { message = "Failed to join the group." });
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning(ex, "Failed to join group: {Message}", ex.Message);
             return BadRequest(new { message = ex.Message });
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Unexpected error joining group: GroupId={GroupId}, UserId={UserId}", groupId, userId);
-            return StatusCode(500, new { message = "An error occurred while joining the group." });
-        }
     }
 
-    /// <summary>
-    /// Leave a group
-    /// </summary>
-    /// <param name="groupId">Group ID</param>
-    /// <param name="userId">User ID</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Success status</returns>
-    [HttpPost("{groupId}/leave")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult> LeaveGroup(
-        int groupId,
-        [FromQuery] string userId,
-        CancellationToken cancellationToken = default)
+    // POST: api/Groups/5/leave
+    [HttpPost("{id}/leave")]
+    public async Task<IActionResult> LeaveGroup(int id)
     {
+        // GÜVENLİK GÜNCELLEMESİ: UserId'yi parametreden değil, TOKEN'dan alıyoruz.
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
         try
         {
-            var result = await _groupService.LeaveGroupAsync(userId, groupId, cancellationToken);
-            
-            if (result)
-            {
-                return Ok(new { message = "Successfully left the group." });
-            }
+            var result = await _groupService.LeaveGroupAsync(userId, id);
+            if (!result) return BadRequest(new { message = "Not a member or failed to leave." });
 
-            return BadRequest(new { message = "User is not a member of this group." });
+            return Ok(new { message = "Successfully left the group." });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error leaving group: GroupId={GroupId}, UserId={UserId}", groupId, userId);
-            return StatusCode(500, new { message = "An error occurred while leaving the group." });
+            return BadRequest(new { message = ex.Message });
         }
     }
 
-    /// <summary>
-    /// Get all members of a group
-    /// </summary>
-    /// <param name="groupId">Group ID</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>List of group members</returns>
-    [HttpGet("{groupId}/members")]
-    [ProducesResponseType(typeof(IEnumerable<UserGroupDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<IEnumerable<UserGroupDto>>> GetGroupMembers(
-        int groupId,
-        CancellationToken cancellationToken = default)
+    // GET: api/Groups/5/members
+    [HttpGet("{id}/members")]
+    public async Task<ActionResult<IEnumerable<UserGroupDto>>> GetGroupMembers(int id)
     {
         try
         {
-            var members = await _groupService.GetGroupMembersAsync(groupId, cancellationToken);
+            var members = await _groupService.GetGroupMembersAsync(id);
             return Ok(members);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error retrieving group members: GroupId={GroupId}", groupId);
-            return StatusCode(500, new { message = "An error occurred while retrieving group members." });
+            return BadRequest(new { message = ex.Message });
         }
     }
 }
-
