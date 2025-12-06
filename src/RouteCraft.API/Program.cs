@@ -1,41 +1,65 @@
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure;
 using RouteCraft.Infrastructure.Persistence;
+using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// ==========================================
+// 1. SERVİSLERİN EKLENMESİ (Builder)
+// ==========================================
 
-// Add Infrastructure services (Database, External APIs, etc.)
+// Controller servisi (Senin yazdığın Controller'ların çalışması için şart)
+builder.Services.AddControllers();
+
+builder.Services.AddEndpointsApiExplorer();
+// Swagger Ayarları (Kilit Butonu İçin)
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "RouteCraft API", Version = "v1" });
+
+    // Kilit Butonunu Tanımla
+    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
+        Name = "Authorization",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        Scheme = "Bearer"
+    });
+
+    // Kilit Butonunu Aktif Et
+    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            {
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                {
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            new string[] {}
+        }
+    });
+});
+
+// MediatR (CQRS pattern için)
+builder.Services.AddMediatR(cfg => 
+    cfg.RegisterServicesFromAssembly(Assembly.Load("RouteCraft.Application")));
+
+// Infrastructure services (Database, External APIs, etc.)
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Add Identity
-builder.Services.AddIdentity<AppUser, Role>(options =>
-{
-    // Password settings
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequiredLength = 8;
-    
-    // User settings
-    options.User.RequireUniqueEmail = true;
-    
-    // Lockout settings (Account Lockout)
-    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-    options.Lockout.MaxFailedAccessAttempts = 5;
-    options.Lockout.AllowedForNewUsers = true;
-})
-.AddEntityFrameworkStores<ApplicationDbContext>();
+
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ==========================================
+// 2. UYGULAMA AYARLARI (Pipeline)
+// ==========================================
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -43,9 +67,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
+app.UseAuthentication();
 app.UseAuthorization();
 
+// Senin Controller'larını haritala (Route et)
 app.MapControllers();
 
 app.Run();

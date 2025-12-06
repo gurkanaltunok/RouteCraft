@@ -6,52 +6,84 @@ using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Infrastructure.Persistence;
 using RouteCraft.Infrastructure.Services;
+using RouteCraft.Infrastructure.Services.AI;
 using RouteCraft.Infrastructure.Services.Mapbox;
+using Microsoft.AspNetCore.Identity;
+using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure.Authentication;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 namespace RouteCraft.Infrastructure;
 
-/// <summary>
-/// Dependency Injection configuration for Infrastructure layer
-/// </summary>
 public static class DependencyInjection
 {
-    /// <summary>
-    /// Registers all Infrastructure layer services to the DI container
-    /// </summary>
-    public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services, 
-        IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // Database Configuration
+        // 1. Database Configuration
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    // Enable NetTopologySuite for spatial data
-                    sqlOptions.UseNetTopologySuite();
-                }));
+                sqlOptions => sqlOptions.UseNetTopologySuite()));
 
-        // Mapbox API Configuration with Refit
-        services.AddRefitClient<IMapboxApi>()
-            .ConfigureHttpClient(c =>
-            {
-                c.BaseAddress = new Uri("https://api.mapbox.com");
-                c.Timeout = TimeSpan.FromSeconds(30);
-            });
-
-        // Register ApplicationDbContext as IApplicationDbContext
         services.AddScoped<IApplicationDbContext>(provider => 
             provider.GetRequiredService<ApplicationDbContext>());
 
-        // Application Services
+        // 2. Identity Configuration
+        services.AddIdentity<AppUser, Role>(options =>
+        {
+            options.Password.RequireDigit = false;
+            options.Password.RequiredLength = 6;
+            options.User.RequireUniqueEmail = true;
+        })
+        .AddEntityFrameworkStores<ApplicationDbContext>()
+        .AddDefaultTokenProviders();
+
+        // 3. JWT Configuration
+        var jwtSettings = new JwtSettings();
+        configuration.Bind(JwtSettings.SectionName, jwtSettings);
+        services.AddSingleton(Options.Create(jwtSettings));
+
+        services.AddAuthentication(defaultScheme: JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidIssuer = jwtSettings.Issuer,
+                    ValidAudience = jwtSettings.Audience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey))
+                };
+            });
+
+        // 4. Application Services
+        
+        // Identity Service
+        services.AddScoped<IIdentityService, IdentityService>();
+
+        // Community Module Services (ARTIK AKTİF!)
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IGroupCommentService, GroupCommentService>();
 
-        // Map Services
+        // Core & AI Services
         services.AddScoped<IMapService, MapboxService>();
+        services.AddScoped<IToxicityService, ToxicityService>();
+
+        // 5. External APIs (Refit)
+        services.AddRefitClient<IMapboxApi>()
+            .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://api.mapbox.com"); });
+            
+        services.AddRefitClient<IAzureTranslatorApi>()
+            .ConfigureHttpClient(c => { c.BaseAddress = new Uri(configuration["AzureTranslator:Endpoint"] ?? "https://api.cognitive.microsofttranslator.com/"); });
+
+        services.AddRefitClient<IToxicBertApi>()
+            .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://api-inference.huggingface.co"); c.Timeout = TimeSpan.FromSeconds(60); });
 
         return services;
     }
 }
-
