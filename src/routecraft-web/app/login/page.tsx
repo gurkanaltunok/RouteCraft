@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -18,20 +21,11 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // TODO: API entegrasyonu buraya eklenecek
-      // const response = await fetch('/api/auth/login', {
-      //   method: 'POST',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify(formData),
-      // });
-      
-      // Şimdilik simüle edilmiş giriş
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
+      await login(formData);
       // Başarılı giriş sonrası ana sayfaya yönlendir
       router.push('/');
-    } catch (err) {
-      setError('Giriş başarısız. Lütfen bilgilerinizi kontrol edin.');
+    } catch (err: any) {
+      setError(err.message || 'Giriş başarısız. Lütfen bilgilerinizi kontrol edin.');
     } finally {
       setIsLoading(false);
     }
@@ -286,7 +280,7 @@ export default function LoginPage() {
                 required
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
                 placeholder="ornek@email.com"
               />
             </div>
@@ -304,7 +298,7 @@ export default function LoginPage() {
                 required
                 value={formData.password}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all"
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
                 placeholder="••••••••"
               />
             </div>
@@ -353,9 +347,9 @@ export default function LoginPage() {
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
               Hesabınız yok mu?{' '}
-              <a href="/register" className="font-medium text-[#1e3a2e] hover:text-[#2d5a3d]">
+              <Link href="/register" className="font-medium text-[#1e3a2e] hover:text-[#2d5a3d]">
                 Kayıt olun
-              </a>
+              </Link>
             </p>
           </div>
         </div>

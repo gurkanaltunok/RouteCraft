@@ -1,0 +1,14 @@
+using RouteCraft.Application.DTOs.TravelPlan;
+
+namespace RouteCraft.API.Services;
+
+public interface ITravelPlanService
+{
+    Task<List<TravelPlanDto>> GetAllAsync();
+    Task<TravelPlanDto?> GetByIdAsync(int id);
+    Task<TravelPlanDto> CreateAsync(CreateTravelPlanRequest request, string creatorId);
+    Task<TravelPlanDto?> UpdateAsync(int id, CreateTravelPlanRequest request, string userId);
+    Task<bool> DeleteAsync(int id, string userId);
+}
+
+
