@@ -1,0 +1,55 @@
+import { apiClient } from './client';
+
+export interface CoordinateDto {
+  longitude: number;
+  latitude: number;
+}
+
+export interface TravelPlanDto {
+  travelPlanID: number;
+  title: string;
+  description: string;
+  type: number;
+  difficulty: number;
+  totalDistanceInMeters: number | null;
+  totalElevationGainInMeters: number | null;
+  averageRating: number;
+  totalRatings: number;
+  creatorId: string;
+  creatorName: string;
+  routePath: CoordinateDto[] | null;
+}
+
+export interface CreateTravelPlanRequest {
+  title: string;
+  description: string;
+  type: number;
+  difficulty: number;
+  totalDistanceInMeters?: number | null;
+  totalElevationGainInMeters?: number | null;
+  routePath?: CoordinateDto[] | null;
+}
+
+export const travelPlansApi = {
+  getAll: async (): Promise<TravelPlanDto[]> => {
+    return apiClient.get<TravelPlanDto[]>('/api/travelplans');
+  },
+
+  getById: async (id: number): Promise<TravelPlanDto> => {
+    return apiClient.get<TravelPlanDto>(`/api/travelplans/${id}`);
+  },
+
+  create: async (request: CreateTravelPlanRequest): Promise<TravelPlanDto> => {
+    return apiClient.post<TravelPlanDto>('/api/travelplans', request);
+  },
+
+  update: async (id: number, request: CreateTravelPlanRequest): Promise<TravelPlanDto> => {
+    return apiClient.put<TravelPlanDto>(`/api/travelplans/${id}`, request);
+  },
+
+  delete: async (id: number): Promise<void> => {
+    return apiClient.delete<void>(`/api/travelplans/${id}`);
+  },
+};
+
+
