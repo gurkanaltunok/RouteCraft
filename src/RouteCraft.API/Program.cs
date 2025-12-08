@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Refit;
 using RouteCraft.API.Data;
 using RouteCraft.API.Services;
+using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure.Persistence;
+using RouteCraft.Infrastructure.Services.Mapbox;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -111,6 +114,11 @@ builder.Services.AddCors(options =>
 // Application Services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITravelPlanService, TravelPlanService>();
+
+// Infrastructure Services - Map Service
+builder.Services.AddScoped<IMapService, MapboxService>();
+builder.Services.AddRefitClient<RouteCraft.Infrastructure.Services.Mapbox.IMapboxApi>()
+    .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://api.mapbox.com"); });
 
 var app = builder.Build();
 

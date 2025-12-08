@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NetTopologySuite.Geometries;
+using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Application.DTOs.TravelPlan;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure.Persistence;
@@ -9,10 +11,17 @@ namespace RouteCraft.API.Services;
 public class TravelPlanService : ITravelPlanService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IMapService _mapService;
+    private readonly ILogger<TravelPlanService> _logger;
 
-    public TravelPlanService(ApplicationDbContext context)
+    public TravelPlanService(
+        ApplicationDbContext context, 
+        IMapService mapService,
+        ILogger<TravelPlanService> logger)
     {
         _context = context;
+        _mapService = mapService;
+        _logger = logger;
     }
 
     public async Task<List<TravelPlanDto>> GetAllAsync()
@@ -35,10 +44,66 @@ public class TravelPlanService : ITravelPlanService
 
     public async Task<TravelPlanDto> CreateAsync(CreateTravelPlanRequest request, string creatorId)
     {
+        float? totalDistance = request.TotalDistanceInMeters;
+        float? totalElevationGain = request.TotalElevationGainInMeters;
         LineString? routePath = null;
-        if (request.RoutePath != null && request.RoutePath.Count > 0)
+
+        // If RoutePath is provided, calculate metrics using Mapbox API
+        if (request.RoutePath != null && request.RoutePath.Count >= 2)
         {
-            var coordinates = request.RoutePath.Select(c => new Coordinate(c.Longitude, c.Latitude)).ToArray();
+            try
+            {
+                // Convert CoordinateDto to NetTopologySuite Coordinate
+                var coordinates = request.RoutePath
+                    .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                    .ToList();
+
+                // Calculate route metrics using Mapbox API
+                var routeCalculation = await _mapService.CalculateRouteMetricsAsync(coordinates);
+
+                if (routeCalculation.IsSuccess)
+                {
+                    // Use calculated values from Mapbox (more accurate)
+                    totalDistance = routeCalculation.TotalDistanceInMeters;
+                    totalElevationGain = routeCalculation.TotalElevationGainInMeters;
+                    routePath = routeCalculation.RoutePath;
+
+                    _logger.LogInformation(
+                        "Route metrics calculated successfully: Distance={Distance}m, ElevationGain={ElevationGain}m",
+                        totalDistance, totalElevationGain);
+                }
+                else
+                {
+                    // If Mapbox calculation failed, use frontend values or create LineString from coordinates
+                    _logger.LogWarning(
+                        "Mapbox route calculation failed: {Error}. Using frontend-provided values or fallback.",
+                        routeCalculation.ErrorMessage);
+
+                    // Create LineString from coordinates as fallback
+                    routePath = new LineString(coordinates.ToArray()) { SRID = 4326 };
+                }
+            }
+            catch (Exception ex)
+            {
+                // If Mapbox service throws an exception, log and use fallback
+                _logger.LogError(ex, "Error calling Mapbox service for route calculation. Using fallback values.");
+
+                // Create LineString from coordinates as fallback
+                if (request.RoutePath != null && request.RoutePath.Count > 0)
+                {
+                    var coordinates = request.RoutePath
+                        .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                        .ToArray();
+                    routePath = new LineString(coordinates) { SRID = 4326 };
+                }
+            }
+        }
+        else if (request.RoutePath != null && request.RoutePath.Count > 0)
+        {
+            // If RoutePath has only one coordinate, just create LineString without calculation
+            var coordinates = request.RoutePath
+                .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                .ToArray();
             routePath = new LineString(coordinates) { SRID = 4326 };
         }
 
@@ -48,8 +113,8 @@ public class TravelPlanService : ITravelPlanService
             Description = request.Description,
             Type = request.Type,
             Difficulty = request.Difficulty,
-            TotalDistanceInMeters = request.TotalDistanceInMeters,
-            TotalElevationGainInMeters = request.TotalElevationGainInMeters,
+            TotalDistanceInMeters = totalDistance,
+            TotalElevationGainInMeters = totalElevationGain,
             RoutePath = routePath,
             CreatorId = creatorId,
             IsDeleted = false
@@ -75,10 +140,66 @@ public class TravelPlanService : ITravelPlanService
             return null;
         }
 
+        float? totalDistance = request.TotalDistanceInMeters;
+        float? totalElevationGain = request.TotalElevationGainInMeters;
         LineString? routePath = null;
-        if (request.RoutePath != null && request.RoutePath.Count > 0)
+
+        // If RoutePath is provided, calculate metrics using Mapbox API
+        if (request.RoutePath != null && request.RoutePath.Count >= 2)
         {
-            var coordinates = request.RoutePath.Select(c => new Coordinate(c.Longitude, c.Latitude)).ToArray();
+            try
+            {
+                // Convert CoordinateDto to NetTopologySuite Coordinate
+                var coordinates = request.RoutePath
+                    .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                    .ToList();
+
+                // Calculate route metrics using Mapbox API
+                var routeCalculation = await _mapService.CalculateRouteMetricsAsync(coordinates);
+
+                if (routeCalculation.IsSuccess)
+                {
+                    // Use calculated values from Mapbox (more accurate)
+                    totalDistance = routeCalculation.TotalDistanceInMeters;
+                    totalElevationGain = routeCalculation.TotalElevationGainInMeters;
+                    routePath = routeCalculation.RoutePath;
+
+                    _logger.LogInformation(
+                        "Route metrics calculated successfully for update: Distance={Distance}m, ElevationGain={ElevationGain}m",
+                        totalDistance, totalElevationGain);
+                }
+                else
+                {
+                    // If Mapbox calculation failed, use frontend values or create LineString from coordinates
+                    _logger.LogWarning(
+                        "Mapbox route calculation failed during update: {Error}. Using frontend-provided values or fallback.",
+                        routeCalculation.ErrorMessage);
+
+                    // Create LineString from coordinates as fallback
+                    routePath = new LineString(coordinates.ToArray()) { SRID = 4326 };
+                }
+            }
+            catch (Exception ex)
+            {
+                // If Mapbox service throws an exception, log and use fallback
+                _logger.LogError(ex, "Error calling Mapbox service for route calculation during update. Using fallback values.");
+
+                // Create LineString from coordinates as fallback
+                if (request.RoutePath != null && request.RoutePath.Count > 0)
+                {
+                    var coordinates = request.RoutePath
+                        .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                        .ToArray();
+                    routePath = new LineString(coordinates) { SRID = 4326 };
+                }
+            }
+        }
+        else if (request.RoutePath != null && request.RoutePath.Count > 0)
+        {
+            // If RoutePath has only one coordinate, just create LineString without calculation
+            var coordinates = request.RoutePath
+                .Select(c => new Coordinate(c.Longitude, c.Latitude))
+                .ToArray();
             routePath = new LineString(coordinates) { SRID = 4326 };
         }
 
@@ -86,8 +207,8 @@ public class TravelPlanService : ITravelPlanService
         travelPlan.Description = request.Description;
         travelPlan.Type = request.Type;
         travelPlan.Difficulty = request.Difficulty;
-        travelPlan.TotalDistanceInMeters = request.TotalDistanceInMeters;
-        travelPlan.TotalElevationGainInMeters = request.TotalElevationGainInMeters;
+        travelPlan.TotalDistanceInMeters = totalDistance;
+        travelPlan.TotalElevationGainInMeters = totalElevationGain;
         travelPlan.RoutePath = routePath;
 
         await _context.SaveChangesAsync();
