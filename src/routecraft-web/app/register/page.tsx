@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { register, isAuthenticated } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -16,6 +16,25 @@ export default function RegisterPage() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push('/');
+    }
+  }, [isAuthenticated, router]);
+
+  // Handle redirect after success message
+  useEffect(() => {
+    if (isSuccess) {
+      const timer = setTimeout(() => {
+        router.push('/login');
+      }, 3000); // Redirect after 3 seconds
+
+      return () => clearTimeout(timer);
+    }
+  }, [isSuccess, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,12 +42,12 @@ export default function RegisterPage() {
 
     // Validation
     if (formData.password !== formData.confirmPassword) {
-      setError('Şifreler eşleşmiyor.');
+      setError('Passwords do not match.');
       return;
     }
 
     if (formData.password.length < 8) {
-      setError('Şifre en az 8 karakter olmalıdır.');
+      setError('Password must be at least 8 characters long.');
       return;
     }
 
@@ -40,11 +59,11 @@ export default function RegisterPage() {
         password: formData.password,
         userName: formData.userName,
       });
-      // Başarılı kayıt sonrası ana sayfaya yönlendir
-      router.push('/');
+      // Show success message
+      setIsSuccess(true);
+      setIsLoading(false);
     } catch (err: any) {
-      setError(err.message || 'Kayıt başarısız. Lütfen bilgilerinizi kontrol edin.');
-    } finally {
+      setError(err.message || 'Registration failed. Please check your information.');
       setIsLoading(false);
     }
   };
@@ -57,54 +76,67 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-purple-50 px-4 relative overflow-hidden">
-      <div className="max-w-md w-full space-y-8 relative z-10">
-        {/* Logo ve Başlık */}
+    <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center px-4 py-12">
+      <div className="max-w-md w-full">
+        {/* Logo */}
         <div className="text-center mb-8">
-          <div className="flex justify-center mb-6">
-            <div className="relative">
-              <svg width="120" height="120" viewBox="0 0 120 120" className="drop-shadow-xl">
-                <path
-                  d="M 20 10 L 20 100 L 50 100 Q 70 100, 70 80 Q 70 64, 56 60 L 70 10 Z M 20 10 L 50 10 L 50 50 L 56 50 Q 64 50, 64 40 Q 64 30, 56 30 L 20 30 Z"
-                  fill="#1e3a2e"
+          <div className="inline-block bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-[#1C4633]/10">
+            <div className="flex items-center justify-center gap-0">
+              <div className="w-12 h-12 flex items-center justify-center overflow-hidden">
+                <img 
+                  src="/logo.png" 
+                  alt="RouteCraft Logo" 
+                  className="w-full h-full object-contain"
                 />
-                <path
-                  d="M 50 50 Q 60 48, 64 52 Q 68 56, 70 60"
-                  fill="none"
-                  stroke="#7cb342"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  opacity="0.9"
-                />
-                <circle cx="15" cy="90" r="8" fill="#ff6f00" />
-              </svg>
+              </div>
+              <h1 className="text-4xl font-bold mb-0">
+                <span className="text-[#1C4633]">oute</span>
+                <span className="text-[#DA922B]">Craft</span>
+              </h1>
             </div>
           </div>
-          
-          <h1 className="text-5xl font-bold mb-3 tracking-tight">
-            <span className="text-[#1e3a2e]">Route</span><span className="text-[#ff6f00]">Craft</span>
-          </h1>
-          <p className="text-gray-600 text-lg">Hesabınızı oluşturun</p>
+          <p className="text-gray-600 mt-4">Create your account and start exploring</p>
         </div>
 
-        {/* Kayıt Formu */}
-        <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-6 text-center">
-            Yeni Hesap Oluştur
+        {/* Register Form */}
+        <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8">
+          <h2 className="text-2xl font-semibold text-[#1C4633] mb-6 text-center">
+            Create Account
           </h2>
 
-          {error && (
+          {/* Success Message */}
+          {isSuccess && (
+            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+              <div className="flex items-start">
+                <div className="flex-shrink-0">
+                  <svg className="h-5 w-5 text-green-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                  </svg>
+                </div>
+                <div className="ml-3 flex-1">
+                  <h3 className="text-sm font-medium text-green-800 mb-1">
+                    Registration Successful!
+                  </h3>
+                  <p className="text-sm text-green-700">
+                    You are being redirected to the login page...
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {error && !isSuccess && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Kullanıcı Adı */}
+          {!isSuccess && (
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Username Input */}
             <div>
-              <label htmlFor="userName" className="block text-sm font-medium text-gray-700 mb-2">
-                Kullanıcı Adı
+              <label htmlFor="userName" className="block text-sm font-medium text-[#1C4633] mb-2">
+                Username
               </label>
               <input
                 id="userName"
@@ -113,15 +145,15 @@ export default function RegisterPage() {
                 required
                 value={formData.userName}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
-                placeholder="kullaniciadi"
+                className="w-full px-4 py-3 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 placeholder-gray-400"
+                placeholder="username"
               />
             </div>
 
             {/* Email Input */}
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                E-posta Adresi
+              <label htmlFor="email" className="block text-sm font-medium text-[#1C4633] mb-2">
+                Email Address
               </label>
               <input
                 id="email"
@@ -131,15 +163,15 @@ export default function RegisterPage() {
                 required
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
-                placeholder="ornek@email.com"
+                className="w-full px-4 py-3 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 placeholder-gray-400"
+                placeholder="your@email.com"
               />
             </div>
 
             {/* Password Input */}
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Şifre
+              <label htmlFor="password" className="block text-sm font-medium text-[#1C4633] mb-2">
+                Password
               </label>
               <input
                 id="password"
@@ -149,18 +181,18 @@ export default function RegisterPage() {
                 required
                 value={formData.password}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
+                className="w-full px-4 py-3 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 placeholder-gray-400"
                 placeholder="••••••••"
               />
-              <p className="mt-1 text-xs text-black">
-                En az 8 karakter, büyük harf, küçük harf, rakam ve özel karakter içermelidir.
+              <p className="mt-1 text-xs text-gray-500">
+                Must be at least 8 characters with uppercase, lowercase, number and special character.
               </p>
             </div>
 
             {/* Confirm Password Input */}
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
-                Şifre Tekrar
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-[#1C4633] mb-2">
+                Confirm Password
               </label>
               <input
                 id="confirmPassword"
@@ -170,7 +202,7 @@ export default function RegisterPage() {
                 required
                 value={formData.confirmPassword}
                 onChange={handleChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none transition-all text-black"
+                className="w-full px-4 py-3 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 placeholder-gray-400"
                 placeholder="••••••••"
               />
             </div>
@@ -179,7 +211,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-[#1e3a2e] hover:bg-[#2d5a3d] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1e3a2e] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-[#DA922B] hover:bg-[#DA922B]/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#DA922B] disabled:opacity-50 disabled:cursor-not-allowed transition-all"
             >
               {isLoading ? (
                 <span className="flex items-center">
@@ -187,32 +219,33 @@ export default function RegisterPage() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  Kayıt oluşturuluyor...
+                  Creating account...
                 </span>
               ) : (
-                'Kayıt Ol'
+                'Sign Up'
               )}
             </button>
           </form>
+          )}
 
-          {/* Giriş Yap Linki */}
+          {/* Sign In Link */}
+          {!isSuccess && (
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
-              Zaten hesabınız var mı?{' '}
-              <Link href="/login" className="font-medium text-[#1e3a2e] hover:text-[#2d5a3d]">
-                Giriş yapın
+              Already have an account?{' '}
+              <Link href="/login" className="font-medium text-[#1C4633] hover:text-[#DA922B]">
+                Sign in
               </Link>
             </p>
           </div>
+          )}
         </div>
 
         {/* Footer */}
-        <p className="text-center text-sm text-gray-500">
-          © 2025 RouteCraft. Tüm hakları saklıdır.
+        <p className="text-center text-sm text-gray-500 mt-6">
+          © 2025 RouteCraft. All rights reserved.
         </p>
       </div>
     </div>
   );
 }
-
-

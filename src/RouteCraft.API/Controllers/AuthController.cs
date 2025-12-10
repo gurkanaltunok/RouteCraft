@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs.Auth;
 using RouteCraft.API.Services;
@@ -25,15 +26,15 @@ public class AuthController : ControllerBase
             var response = await _authService.LoginAsync(request);
             if (response == null)
             {
-                return Unauthorized(new { message = "E-posta veya şifre hatalı." });
+                return Unauthorized(new { message = "Invalid email or password." });
             }
 
             return Ok(response);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Login işlemi sırasında hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred during login.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 
@@ -52,8 +53,72 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Kayıt işlemi sırasında hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred during registration.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    [HttpPost("verify-email")]
+    public async Task<ActionResult<VerifyEmailResponse>> VerifyEmail([FromBody] VerifyEmailRequest request)
+    {
+        try
+        {
+            var response = await _authService.VerifyEmailAsync(request.Email, request.VerificationCode);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred during email verification.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    [HttpPost("resend-verification-code")]
+    public async Task<ActionResult<ResendVerificationCodeResponse>> ResendVerificationCode([FromBody] ResendVerificationCodeRequest request)
+    {
+        try
+        {
+            var response = await _authService.ResendVerificationCodeAsync(request.Email);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while resending verification code.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    [HttpGet("email-status")]
+    [Authorize]
+    public async Task<ActionResult<UserEmailStatusResponse>> GetEmailStatus()
+    {
+        try
+        {
+            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                         ?? User.FindFirst("sub")?.Value;
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new { message = "User ID not found in token." });
+            }
+
+            var response = await _authService.GetUserEmailStatusAsync(userId);
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while getting email status.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 }

@@ -50,7 +50,7 @@ function AppMap() {
   const [mapStyle, setMapStyle] = React.useState('mapbox://styles/mapbox/streets-v12');
   const [isFullscreen, setIsFullscreen] = React.useState(false);
 
-  // Rota çizimi state
+  // Route drawing state
   const [routeMode, setRouteMode] = React.useState<'none' | 'drawing' | 'viewing'>('none');
   const [routeType, setRouteType] = React.useState<'driving' | 'walking' | 'cycling'>('driving');
   const [waypoints, setWaypoints] = React.useState<Array<{lat: number, lng: number, id: string}>>([]);
@@ -66,25 +66,25 @@ function AppMap() {
   const [popupLocation, setPopupLocation] = React.useState<{lng: number, lat: number} | null>(null);
   const [isLoadingPlans, setIsLoadingPlans] = React.useState(false);
 
-  // Filtreleme
+  // Filtering
   const [filters, setFilters] = React.useState({
-    type: 0, // 0 = tümü
-    difficulty: 0, // 0 = tümü
+    type: 0, // 0 = all
+    difficulty: 0, // 0 = all
     search: '',
   });
 
-  // Kullanıcı konumu
+  // User location
   const [userLocation, setUserLocation] = React.useState<{lat: number, lng: number} | null>(null);
   const [locationError, setLocationError] = React.useState<string | null>(null);
 
   const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
-  // Kaydedilmiş rotaları yükle
+  // Load saved routes
   React.useEffect(() => {
     loadTravelPlans();
   }, []);
 
-  // Filtreleme
+  // Filtering
   React.useEffect(() => {
     let filtered = [...travelPlans];
 
@@ -149,7 +149,7 @@ function AppMap() {
   // Kullanıcı konumunu al
   const getUserLocation = () => {
     if (!navigator.geolocation) {
-      setLocationError('Tarayıcınız konum özelliğini desteklemiyor.');
+      setLocationError('Your browser does not support location features.');
       return;
     }
 
@@ -178,7 +178,7 @@ function AppMap() {
       const plans = await travelPlansApi.getAll();
       setTravelPlans(plans);
     } catch (error) {
-      console.error('Rotalar yüklenirken hata:', error);
+      console.error('Error loading routes:', error);
     } finally {
       setIsLoadingPlans(false);
     }
@@ -209,7 +209,7 @@ function AppMap() {
         });
       }
     } catch (error) {
-      console.error('Rota alınırken hata:', error);
+      console.error('Error getting route:', error);
     }
   };
 
@@ -281,9 +281,9 @@ function AppMap() {
     if (minutes > 60) {
       const hours = Math.floor(minutes / 60);
       const mins = minutes % 60;
-      return `${hours} sa ${mins} dk`;
+      return `${hours}h ${mins}m`;
     }
-    return `${minutes} dk`;
+    return `${minutes}m`;
   };
 
   const toggleFullscreen = () => {
@@ -300,20 +300,20 @@ function AppMap() {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-100">
         <div className="bg-white p-8 rounded-lg shadow-lg text-center max-w-md">
-          <h2 className="text-red-600 text-xl font-bold mb-4">Mapbox Token Gerekli</h2>
-          <p className="text-gray-700 mb-4">Haritayı görüntülemek için Mapbox token'ı gerekli.</p>
+          <h2 className="text-red-600 text-xl font-bold mb-4">Mapbox Token Required</h2>
+          <p className="text-gray-700 mb-4">Mapbox token is required to display the map.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-screen">
-      {/* Sol Panel - Kontroller */}
+    <div className="relative w-full h-full">
+      {/* Left Panel - Controls */}
       <div className="absolute top-4 left-4 z-10 bg-white rounded-lg shadow-lg p-4 max-w-xs">
-        <h3 className="font-bold text-lg mb-3 text-black">Kontroller</h3>
+        <h3 className="font-bold text-lg mb-3 text-black">Controls</h3>
         
-        {/* Rota Çizimi */}
+        {/* Route Drawing */}
         <div className="mb-4">
           <button
             onClick={startDrawingRoute}
@@ -323,13 +323,13 @@ function AppMap() {
                 : 'bg-[#1e3a2e] text-white hover:bg-[#2d5a3d]'
             } transition-colors`}
           >
-            {routeMode === 'drawing' ? 'Rota Çiziliyor...' : 'Yeni Rota Çiz'}
+            {routeMode === 'drawing' ? 'Drawing Route...' : 'Draw New Route'}
           </button>
           
           {routeMode === 'drawing' && (
             <>
               <div className="mb-2">
-                <label className="block text-sm font-medium text-black mb-1">Rota Türü</label>
+                <label className="block text-sm font-medium text-black mb-1">Route Type</label>
                 <select
                   value={routeType}
                   onChange={(e) => {
@@ -340,16 +340,16 @@ function AppMap() {
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded text-black text-sm font-medium"
                 >
-                  <option value="driving" className="text-black">Araba</option>
-                  <option value="walking" className="text-black">Yürüyüş</option>
-                  <option value="cycling" className="text-black">Bisiklet</option>
+                  <option value="driving" className="text-black">Driving</option>
+                  <option value="walking" className="text-black">Walking</option>
+                  <option value="cycling" className="text-black">Cycling</option>
                 </select>
               </div>
               
               {currentRouteInfo && (
                 <div className="mb-2 p-2 bg-blue-50 rounded text-sm">
-                  <div className="text-black font-semibold">Mesafe: {(currentRouteInfo.distance / 1000).toFixed(1)} km</div>
-                  <div className="text-black font-semibold">Süre: {formatDuration(currentRouteInfo.duration)}</div>
+                  <div className="text-black font-semibold">Distance: {(currentRouteInfo.distance / 1000).toFixed(1)} km</div>
+                  <div className="text-black font-semibold">Duration: {formatDuration(currentRouteInfo.duration)}</div>
                 </div>
               )}
               
@@ -359,42 +359,42 @@ function AppMap() {
                   disabled={!currentRouteGeoJSON}
                   className="flex-1 py-2 px-3 bg-green-600 text-white rounded text-sm hover:bg-green-700 disabled:opacity-50"
                 >
-                  Kaydet
+                  Save
                 </button>
                 <button
                   onClick={resetRouteDrawing}
                   className="flex-1 py-2 px-3 bg-red-600 text-white rounded text-sm hover:bg-red-700"
                 >
-                  İptal
+                  Cancel
                 </button>
               </div>
             </>
           )}
         </div>
 
-        {/* Kullanıcı Konumu */}
+        {/* User Location */}
         <div className="mb-4">
           <button
             onClick={getUserLocation}
             className="w-full py-2 px-4 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors text-sm"
           >
-            📍 Konumumu Göster
+            📍 Show My Location
           </button>
           {locationError && (
             <p className="text-red-600 text-xs mt-1">{locationError}</p>
           )}
         </div>
 
-        {/* Filtreleme */}
+        {/* Filtering */}
         <div className="mb-4">
-          <h4 className="font-semibold text-sm mb-2 text-black">Filtrele</h4>
+          <h4 className="font-semibold text-sm mb-2 text-black">Filter</h4>
           
           <input
             type="text"
-            placeholder="Rota ara..."
+            placeholder="Search routes..."
             value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="w-full px-3 py-2 border border-gray-300 rounded mb-2 text-black text-sm placeholder:text-gray-500"
+            className="w-full px-3 py-2 bg-white border border-gray-300 rounded mb-2 text-black text-sm placeholder:text-gray-500"
           />
           
           <select
@@ -402,9 +402,9 @@ function AppMap() {
             onChange={(e) => setFilters({ ...filters, type: parseInt(e.target.value) })}
             className="w-full px-3 py-2 border border-gray-300 rounded mb-2 text-black text-sm font-medium"
           >
-            <option value={0} className="text-black">Tüm Rota Türleri</option>
-            <option value={1} className="text-black">Gezi</option>
-            <option value={2} className="text-black">Yürüyüş</option>
+            <option value={0} className="text-black">All Route Types</option>
+            <option value={1} className="text-black">Trip</option>
+            <option value={2} className="text-black">Hiking</option>
           </select>
           
           <select
@@ -412,20 +412,20 @@ function AppMap() {
             onChange={(e) => setFilters({ ...filters, difficulty: parseInt(e.target.value) })}
             className="w-full px-3 py-2 border border-gray-300 rounded text-black text-sm font-medium"
           >
-            <option value={0} className="text-black">Tüm Zorluk Seviyeleri</option>
-            <option value={1} className="text-black">Kolay</option>
-            <option value={2} className="text-black">Orta</option>
-            <option value={3} className="text-black">Zor</option>
+            <option value={0} className="text-black">All Difficulty Levels</option>
+            <option value={1} className="text-black">Easy</option>
+            <option value={2} className="text-black">Medium</option>
+            <option value={3} className="text-black">Hard</option>
           </select>
         </div>
 
-        {/* Rota Sayısı */}
+        {/* Route Count */}
         <div className="text-sm text-black font-medium">
-          {filteredPlans.length} rota gösteriliyor
+          Showing {filteredPlans.length} route(s)
         </div>
       </div>
 
-      {/* Harita Kontrolleri */}
+      {/* Map Controls */}
       <MapControls
         onStyleChange={setMapStyle}
         currentStyle={mapStyle}
@@ -433,7 +433,7 @@ function AppMap() {
         isFullscreen={isFullscreen}
       />
 
-      {/* Harita */}
+      {/* Map */}
       <Map
         ref={mapRef}
         {...viewState}
@@ -443,14 +443,14 @@ function AppMap() {
         mapboxAccessToken={mapboxToken}
         onClick={handleMapClick}
       >
-        {/* Kullanıcı konumu */}
+        {/* User location */}
         {userLocation && (
           <Marker longitude={userLocation.lng} latitude={userLocation.lat} color="blue" anchor="center">
             <div className="w-4 h-4 bg-blue-600 rounded-full border-2 border-white animate-pulse" />
           </Marker>
         )}
 
-        {/* Çizilen rota waypoint'leri */}
+        {/* Drawn route waypoints */}
         {waypoints.map((wp, index) => (
           <Marker
             key={wp.id}
@@ -461,14 +461,14 @@ function AppMap() {
           />
         ))}
 
-        {/* Çizilen rota çizgisi */}
+        {/* Drawn route line */}
         {currentRouteGeoJSON && (
           <Source id="current-route" type="geojson" data={currentRouteGeoJSON}>
             <Layer {...getRouteLayerStyle(2, 1)} />
           </Source>
         )}
 
-        {/* Kaydedilmiş rotalar */}
+        {/* Saved routes */}
         {filteredPlans.map((plan) => {
           if (!plan.routePath || plan.routePath.length === 0) return null;
 
@@ -477,7 +477,7 @@ function AppMap() {
 
           return (
             <React.Fragment key={plan.travelPlanID}>
-              {/* Başlangıç marker'ı - Animasyonlu */}
+              {/* Start marker - Animated */}
               <Marker
                 longitude={startCoord.longitude}
                 latitude={startCoord.latitude}
@@ -501,7 +501,7 @@ function AppMap() {
                 />
               </Marker>
 
-              {/* Rota çizgisi */}
+              {/* Route line */}
               <Source
                 id={`route-${plan.travelPlanID}`}
                 type="geojson"
@@ -541,10 +541,10 @@ function AppMap() {
               }}
               canEdit={isAuthenticated && user?.userId === selectedPlan.creatorId}
               onEdit={() => {
-                // Düzenleme modunu başlat
+                // Start edit mode
                 setEditingPlan(selectedPlan);
                 setRouteMode('drawing');
-                // Mevcut rotayı yükle
+                // Load existing route
                 if (selectedPlan.routePath) {
                   const coords = selectedPlan.routePath.map((c, idx) => ({ 
                     lat: c.latitude, 
@@ -563,7 +563,7 @@ function AppMap() {
                   if (selectedPlan.totalDistanceInMeters) {
                     setCurrentRouteInfo({
                       distance: selectedPlan.totalDistanceInMeters,
-                      duration: 0, // API'den alınabilir
+                      duration: 0, // Can be retrieved from API
                     });
                   }
                 }
@@ -572,14 +572,14 @@ function AppMap() {
                 setPopupLocation(null);
               }}
               onDelete={async () => {
-                if (confirm('Bu rotayı silmek istediğinize emin misiniz?')) {
+                if (confirm('Are you sure you want to delete this route?')) {
                   try {
                     await travelPlansApi.delete(selectedPlan.travelPlanID);
                     await loadTravelPlans();
                     setSelectedPlan(null);
                     setPopupLocation(null);
                   } catch (error) {
-                    alert('Rota silinirken bir hata oluştu.');
+                    alert('An error occurred while deleting the route.');
                   }
                 }
               }}

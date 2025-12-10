@@ -95,7 +95,10 @@ builder.Services.AddAuthentication(options =>
         ValidIssuer = issuer,
         ValidAudience = audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        ClockSkew = TimeSpan.Zero
+        ClockSkew = TimeSpan.Zero,
+        // Map 'sub' claim to NameIdentifier
+        NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier,
+        RoleClaimType = System.Security.Claims.ClaimTypes.Role
     };
 });
 
@@ -113,7 +116,11 @@ builder.Services.AddCors(options =>
 
 // Application Services
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITravelPlanService, TravelPlanService>();
+
+// Infrastructure Services - Email Service
+builder.Services.AddScoped<RouteCraft.Application.Common.Interfaces.IEmailService, RouteCraft.Infrastructure.Services.EmailService>();
 
 // Infrastructure Services - Map Service
 builder.Services.AddScoped<IMapService, MapboxService>();
@@ -130,6 +137,20 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Enable static files for uploaded images
+var wwwrootPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+if (!Directory.Exists(wwwrootPath))
+{
+    Directory.CreateDirectory(wwwrootPath);
+}
+
+app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(wwwrootPath),
+    RequestPath = ""
+});
 
 app.UseCors("AllowFrontend");
 

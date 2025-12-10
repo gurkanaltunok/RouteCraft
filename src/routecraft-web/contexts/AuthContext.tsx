@@ -50,12 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (data: RegisterRequest) => {
     try {
       const response = await authApi.register(data);
-      if (response.success) {
-        // After successful registration, automatically log in
-        await login({ email: data.email, password: data.password });
-      } else {
+      if (!response.success) {
         throw new Error(response.errors.join(', '));
       }
+      // Don't auto-login, user needs to verify email first
     } catch (error) {
       throw error;
     }

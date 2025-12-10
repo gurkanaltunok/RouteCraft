@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.Auth;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure.Persistence;
@@ -16,17 +17,23 @@ public class AuthService : IAuthService
     private readonly SignInManager<AppUser> _signInManager;
     private readonly IConfiguration _configuration;
     private readonly ApplicationDbContext _context;
+    private readonly IEmailService _emailService;
+    private readonly ILogger<AuthService>? _logger;
 
     public AuthService(
         UserManager<AppUser> userManager,
         SignInManager<AppUser> signInManager,
         IConfiguration configuration,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        IEmailService emailService,
+        ILogger<AuthService>? logger = null)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _configuration = configuration;
         _context = context;
+        _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<LoginResponse?> LoginAsync(LoginRequest request)
@@ -37,6 +44,8 @@ public class AuthService : IAuthService
             return null;
         }
 
+        // Email verification is optional for login - users can login without verifying email
+
         var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (!result.Succeeded)
         {
@@ -44,7 +53,7 @@ public class AuthService : IAuthService
         }
 
         var token = GenerateJwtToken(user);
-        var expiresAt = DateTime.UtcNow.AddHours(24); // Token 24 saat geçerli
+        var expiresAt = DateTime.UtcNow.AddHours(24); // Token valid for 24 hours
 
         return new LoginResponse
         {
@@ -62,7 +71,7 @@ public class AuthService : IAuthService
         var existingUser = await _userManager.FindByEmailAsync(request.Email);
         if (existingUser != null)
         {
-            response.Errors.Add("Bu e-posta adresi zaten kullanılıyor.");
+            response.Errors.Add("This email address is already in use.");
             response.Success = false;
             return response;
         }
@@ -71,6 +80,7 @@ public class AuthService : IAuthService
         {
             UserName = request.UserName,
             Email = request.Email,
+            EmailConfirmed = false, // Email not confirmed yet
             IsActive = true
         };
 
@@ -78,6 +88,7 @@ public class AuthService : IAuthService
         
         if (result.Succeeded)
         {
+            // User registered successfully - email verification is optional and can be done from profile page
             response.Success = true;
             response.UserId = user.Id;
             response.Email = user.Email ?? string.Empty;
@@ -90,6 +101,138 @@ public class AuthService : IAuthService
         }
 
         return response;
+    }
+
+    public async Task<VerifyEmailResponse> VerifyEmailAsync(string email, string verificationCode)
+    {
+        var response = new VerifyEmailResponse();
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null)
+        {
+            response.Success = false;
+            response.Errors.Add("User not found.");
+            return response;
+        }
+
+        if (user.EmailConfirmed)
+        {
+            response.Success = true;
+            response.Message = "Email is already verified.";
+            return response;
+        }
+
+        if (string.IsNullOrEmpty(user.EmailVerificationCode) || user.EmailVerificationCodeExpiry == null)
+        {
+            response.Success = false;
+            response.Errors.Add("Verification code not found. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCodeExpiry < DateTime.UtcNow)
+        {
+            response.Success = false;
+            response.Errors.Add("Verification code has expired. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCode != verificationCode)
+        {
+            response.Success = false;
+            response.Errors.Add("Invalid verification code.");
+            return response;
+        }
+
+        // Verify email
+        user.EmailConfirmed = true;
+        user.EmailVerificationCode = null;
+        user.EmailVerificationCodeExpiry = null;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (updateResult.Succeeded)
+        {
+            response.Success = true;
+            response.Message = "Email verified successfully.";
+        }
+        else
+        {
+            response.Success = false;
+            response.Errors.AddRange(updateResult.Errors.Select(e => e.Description));
+        }
+
+        return response;
+    }
+
+    public async Task<ResendVerificationCodeResponse> ResendVerificationCodeAsync(string email)
+    {
+        var response = new ResendVerificationCodeResponse();
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null)
+        {
+            response.Success = false;
+            response.Errors.Add("User not found.");
+            return response;
+        }
+
+        if (user.EmailConfirmed)
+        {
+            response.Success = false;
+            response.Errors.Add("Email is already verified.");
+            return response;
+        }
+
+        // Generate new verification code
+        var verificationCode = GenerateVerificationCode();
+        var codeExpiry = DateTime.UtcNow.AddMinutes(15);
+
+        user.EmailVerificationCode = verificationCode;
+        user.EmailVerificationCodeExpiry = codeExpiry;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (updateResult.Succeeded)
+        {
+            var emailSent = await _emailService.SendEmailVerificationCodeAsync(user.Email!, verificationCode);
+            if (emailSent)
+            {
+                response.Success = true;
+                response.Message = "Verification code sent successfully.";
+            }
+            else
+            {
+                response.Success = false;
+                response.Errors.Add("Failed to send verification email. Please try again later.");
+                _logger?.LogWarning($"Failed to resend verification email to {user.Email}");
+            }
+        }
+        else
+        {
+            response.Success = false;
+            response.Errors.AddRange(updateResult.Errors.Select(e => e.Description));
+        }
+
+        return response;
+    }
+
+    public async Task<UserEmailStatusResponse> GetUserEmailStatusAsync(string userId)
+    {
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            throw new InvalidOperationException("User not found.");
+        }
+
+        return new UserEmailStatusResponse
+        {
+            Email = user.Email ?? string.Empty,
+            EmailVerified = user.EmailConfirmed
+        };
+    }
+
+    private string GenerateVerificationCode()
+    {
+        var random = new Random();
+        return random.Next(100000, 999999).ToString(); // 6-digit code
     }
 
     private string GenerateJwtToken(AppUser user)
@@ -106,6 +249,7 @@ public class AuthService : IAuthService
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
+            new Claim(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id),
             new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new Claim(JwtRegisteredClaimNames.UniqueName, user.UserName ?? string.Empty),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())

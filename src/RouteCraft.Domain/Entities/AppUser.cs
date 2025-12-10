@@ -9,6 +9,10 @@ public class AppUser : IdentityUser
     public string? Bio { get; set; }
     public DateTime? CommentCooldownUntil { get; set; }
     public bool IsActive { get; set; } = true;
+    
+    // Email Verification
+    public string? EmailVerificationCode { get; set; }
+    public DateTime? EmailVerificationCodeExpiry { get; set; }
 
     // Navigation Properties
     public ICollection<TravelPlan> CreatedTravelPlans { get; set; } = new List<TravelPlan>();

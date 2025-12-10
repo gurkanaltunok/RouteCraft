@@ -38,13 +38,18 @@ public class CreateGroupCommentCommandHandler : IRequestHandler<CreateGroupComme
             throw new InvalidOperationException($"Group with ID {request.GroupID} does not exist.");
         }
 
-        // Step 2: Validate User exists
+        // Step 2: Validate User exists and email is verified
         var user = await _context.Users
             .FirstOrDefaultAsync(u => u.Id == request.UserId, cancellationToken);
 
         if (user == null)
         {
             throw new InvalidOperationException($"User with ID {request.UserId} does not exist.");
+        }
+
+        if (!user.EmailConfirmed)
+        {
+            throw new UnauthorizedAccessException("Please verify your email address before commenting. You can verify your email from your profile page.");
         }
 
         // Step 3: Analyze toxicity using AI service

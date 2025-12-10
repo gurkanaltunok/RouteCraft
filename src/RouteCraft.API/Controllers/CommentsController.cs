@@ -44,9 +44,14 @@ public class CommentsController : ControllerBase
     public async Task<ActionResult<TravelPlanCommentDto>> CreateTravelPlanComment(
         [FromBody] CreateTravelPlanCommentDto dto)
     {
-        // TODO: Get UserId from JWT token (after authentication is implemented)
-        // For now, using a placeholder - this should come from User.Claims
-        var userId = User.Identity?.Name ?? "temp-user-id";
+        // Get UserId from JWT token claims
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized(new { message = "User ID not found in token." });
+        }
 
         var command = new CreateTravelPlanCommentCommand
         {
@@ -86,9 +91,14 @@ public class CommentsController : ControllerBase
     public async Task<ActionResult<GroupCommentDto>> CreateGroupComment(
         [FromBody] CreateGroupCommentDto dto)
     {
-        // TODO: Get UserId from JWT token (after authentication is implemented)
-        // For now, using a placeholder - this should come from User.Claims
-        var userId = User.Identity?.Name ?? "temp-user-id";
+        // Get UserId from JWT token claims
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized(new { message = "User ID not found in token." });
+        }
 
         var command = new CreateGroupCommentCommand
         {
