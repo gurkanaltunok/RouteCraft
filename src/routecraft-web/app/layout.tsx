@@ -9,8 +9,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RouteCraft - Yolculuğunuzu Planlayın",
-  description: "RouteCraft ile yolculuğunuzu planlayın ve keşfedin",
+  title: "RouteCraft - Plan Your Journey",
+  description: "Plan your journey and explore the world with RouteCraft",
 };
 
 export default function RootLayout({

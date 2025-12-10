@@ -51,12 +51,12 @@ export default function CreateRouteModal({
     setError('');
 
     if (!formData.title.trim()) {
-      setError('Başlık gereklidir.');
+      setError('Title is required.');
       return;
     }
 
     if (!routePath || routePath.length < 2) {
-      setError('Rota çizgisi gereklidir. Lütfen haritada bir rota çizin.');
+      setError('Route path is required. Please draw a route on the map.');
       return;
     }
 
@@ -77,7 +77,7 @@ export default function CreateRouteModal({
       });
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Rota kaydedilirken bir hata oluştu.');
+      setError(err.message || 'An error occurred while saving the route.');
     } finally {
       setIsSubmitting(false);
     }
@@ -88,9 +88,9 @@ export default function CreateRouteModal({
     if (minutes > 60) {
       const hours = Math.floor(minutes / 60);
       const mins = minutes % 60;
-      return `${hours} sa ${mins} dk`;
+      return `${hours}h ${mins}m`;
     }
-    return `${minutes} dk`;
+    return `${minutes}m`;
   };
 
   return (
@@ -99,7 +99,7 @@ export default function CreateRouteModal({
         <div className="p-6">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold text-black">
-              {isEditMode ? 'Rota Düzenle' : 'Yeni Rota Oluştur'}
+              {isEditMode ? 'Edit Route' : 'Create New Route'}
             </h2>
             <button
               onClick={onClose}
@@ -118,10 +118,10 @@ export default function CreateRouteModal({
           {distance && duration && (
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <div className="text-sm text-gray-700">
-                <strong>Mesafe:</strong> {(distance / 1000).toFixed(1)} km
+                <strong>Distance:</strong> {(distance / 1000).toFixed(1)} km
               </div>
               <div className="text-sm text-gray-700">
-                <strong>Süre:</strong> {formatDuration(duration)}
+                <strong>Duration:</strong> {formatDuration(duration)}
               </div>
             </div>
           )}
@@ -129,55 +129,55 @@ export default function CreateRouteModal({
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Başlık *
+                Title *
               </label>
               <input
                 type="text"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
+                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
                 required
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Açıklama
+                Description
               </label>
               <textarea
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
+                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
                 rows={3}
               />
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Rota Tipi
+                Route Type
               </label>
               <select
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: parseInt(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
+                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
               >
-                <option value={1}>Gezi</option>
-                <option value={2}>Yürüyüş</option>
+                <option value={1}>Trip</option>
+                <option value={2}>Hiking</option>
               </select>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Zorluk Seviyesi
+                Difficulty Level
               </label>
               <select
                 value={formData.difficulty}
                 onChange={(e) => setFormData({ ...formData, difficulty: parseInt(e.target.value) })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
+                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1e3a2e] focus:border-transparent outline-none text-black"
               >
-                <option value={1}>Kolay</option>
-                <option value={2}>Orta</option>
-                <option value={3}>Zor</option>
+                <option value={1}>Easy</option>
+                <option value={2}>Medium</option>
+                <option value={3}>Hard</option>
               </select>
             </div>
 
@@ -187,14 +187,14 @@ export default function CreateRouteModal({
                 onClick={onClose}
                 className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
               >
-                İptal
+                Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
                 className="flex-1 px-4 py-2 bg-[#1e3a2e] text-white rounded-lg hover:bg-[#2d5a3d] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmitting ? (isEditMode ? 'Güncelleniyor...' : 'Kaydediliyor...') : (isEditMode ? 'Güncelle' : 'Kaydet')}
+                {isSubmitting ? (isEditMode ? 'Updating...' : 'Saving...') : (isEditMode ? 'Update' : 'Save')}
               </button>
             </div>
           </form>
