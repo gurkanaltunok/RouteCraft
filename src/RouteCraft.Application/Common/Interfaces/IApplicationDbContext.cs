@@ -21,6 +21,14 @@ public interface IApplicationDbContext
     DbSet<UserGroup> UserGroups { get; }
     DbSet<GroupComment> GroupComments { get; }
     
+    // Follow and Chat entities
+    DbSet<UserFollow> UserFollows { get; }
+    DbSet<ChatMessage> ChatMessages { get; }
+    DbSet<GroupChat> GroupChats { get; }
+    DbSet<PrivateChat> PrivateChats { get; }
+    DbSet<GroupChatParticipant> GroupChatParticipants { get; }
+    DbSet<Notification> Notifications { get; }
+    
     // Identity User tablosu (Auth sisteminden geldi)
     DbSet<AppUser> Users { get; }
 

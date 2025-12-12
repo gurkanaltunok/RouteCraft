@@ -50,6 +50,13 @@ export const travelPlansApi = {
   delete: async (id: number): Promise<void> => {
     return apiClient.delete<void>(`/api/travelplans/${id}`);
   },
+
+  getFeed: async (skip = 0, take = 20): Promise<TravelPlanDto[]> => {
+    const params = new URLSearchParams();
+    params.append('skip', skip.toString());
+    params.append('take', take.toString());
+    return apiClient.get<TravelPlanDto[]>(`/api/travelplans/feed?${params.toString()}`);
+  },
 };
 
 

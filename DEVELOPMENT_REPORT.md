@@ -443,3 +443,4 @@ Backend ve frontend arasındaki entegrasyon başarıyla tamamlandı. Mapbox hari
 **Rapor Tarihi:** 2025  
 **Hazırlayan:** Development Team
 
+

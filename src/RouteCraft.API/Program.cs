@@ -1,4 +1,6 @@
+using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -6,11 +8,15 @@ using Microsoft.OpenApi.Models;
 using Refit;
 using RouteCraft.API.Data;
 using RouteCraft.API.Services;
+using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure;
 using RouteCraft.Infrastructure.Persistence;
 using RouteCraft.Infrastructure.Services.Mapbox;
+using System.Reflection;
 using System.Text;
+using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,45 +52,30 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Add DbContext
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        x => x.UseNetTopologySuite()));
+// Add Infrastructure Services (includes DbContext, Identity, JWT, etc.)
+builder.Services.AddInfrastructure(builder.Configuration);
 
-// Add Identity
-builder.Services.AddIdentity<AppUser, Role>(options =>
+// Override Identity password settings (stricter for API)
+builder.Services.Configure<IdentityOptions>(options =>
 {
-    // Password settings
     options.Password.RequireDigit = true;
     options.Password.RequireLowercase = true;
     options.Password.RequireUppercase = true;
     options.Password.RequireNonAlphanumeric = true;
     options.Password.RequiredLength = 8;
-    
-    // User settings
     options.User.RequireUniqueEmail = true;
-    
-    // Lockout settings (Account Lockout)
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
     options.Lockout.AllowedForNewUsers = true;
-})
-.AddEntityFrameworkStores<ApplicationDbContext>()
-.AddDefaultTokenProviders();
+});
 
-// JWT Authentication
+// Override JWT settings to use NameIdentifier claim
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"] ?? "YourSuperSecretKeyThatShouldBeAtLeast32CharactersLong!";
 var issuer = jwtSettings["Issuer"] ?? "RouteCraft";
 var audience = jwtSettings["Audience"] ?? "RouteCraftUsers";
 
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
+builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -96,10 +87,16 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = audience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
         ClockSkew = TimeSpan.Zero,
-        // Map 'sub' claim to NameIdentifier
         NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier,
         RoleClaimType = System.Security.Claims.ClaimTypes.Role
     };
+});
+
+// Configure authentication to return 401 for API endpoints instead of redirecting
+builder.Services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(options =>
+{
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultForbidScheme = JwtBearerDefaults.AuthenticationScheme;
 });
 
 // CORS Configuration
@@ -108,10 +105,17 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowFrontend", policy =>
     {
         policy.WithOrigins("http://localhost:3000", "http://localhost:3001")
-              .AllowAnyHeader()
+              .AllowAnyHeader() // This includes Authorization header
               .AllowAnyMethod()
-              .AllowCredentials();
+              .AllowCredentials()
+              .WithExposedHeaders("*") // Expose all headers
+              .SetPreflightMaxAge(TimeSpan.FromHours(1)); // Cache preflight for 1 hour
     });
+});
+
+// Add MediatR
+builder.Services.AddMediatR(cfg => {
+    cfg.RegisterServicesFromAssembly(typeof(RouteCraft.Application.AssemblyReference).Assembly);
 });
 
 // Application Services
@@ -119,13 +123,8 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITravelPlanService, TravelPlanService>();
 
-// Infrastructure Services - Email Service
+// Infrastructure Services - Email Service (not in DependencyInjection.cs)
 builder.Services.AddScoped<RouteCraft.Application.Common.Interfaces.IEmailService, RouteCraft.Infrastructure.Services.EmailService>();
-
-// Infrastructure Services - Map Service
-builder.Services.AddScoped<IMapService, MapboxService>();
-builder.Services.AddRefitClient<RouteCraft.Infrastructure.Services.Mapbox.IMapboxApi>()
-    .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://api.mapbox.com"); });
 
 var app = builder.Build();
 
@@ -153,6 +152,20 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseCors("AllowFrontend");
+
+// Add logging middleware to see Authorization headers
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        var authHeader = context.Request.Headers["Authorization"].ToString();
+        var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
+        logger.LogInformation("API Request: {Path}, Authorization: {AuthHeader}", 
+            context.Request.Path, 
+            string.IsNullOrEmpty(authHeader) ? "MISSING" : authHeader.Substring(0, Math.Min(50, authHeader.Length)) + "...");
+    }
+    await next();
+});
 
 app.UseAuthentication();
 app.UseAuthorization();

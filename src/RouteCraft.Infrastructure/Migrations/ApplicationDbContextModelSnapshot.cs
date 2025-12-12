@@ -274,6 +274,51 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.ChatMessage", b =>
+                {
+                    b.Property<int>("ChatMessageID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ChatMessageID"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("GroupChatId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("PrivateChatId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SenderId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ChatMessageID");
+
+                    b.HasIndex("GroupChatId");
+
+                    b.HasIndex("PrivateChatId");
+
+                    b.HasIndex("SenderId");
+
+                    b.ToTable("ChatMessages", t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatMessage_OneChatType", "([GroupChatId] IS NULL AND [PrivateChatId] IS NOT NULL) OR ([GroupChatId] IS NOT NULL AND [PrivateChatId] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.DailyPlan", b =>
                 {
                     b.Property<int>("DailyPlanID")
@@ -330,6 +375,71 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChat", b =>
+                {
+                    b.Property<int>("GroupChatID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupChatID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("GroupID")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("GroupChatID");
+
+                    b.HasIndex("GroupID");
+
+                    b.ToTable("GroupChats");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChatParticipant", b =>
+                {
+                    b.Property<int>("GroupChatParticipantID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupChatParticipantID"));
+
+                    b.Property<int>("GroupChatID")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HasLeft")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("GroupChatParticipantID");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GroupChatID", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("GroupChatParticipants");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.GroupComment", b =>
                 {
                     b.Property<int>("GroupCommentID")
@@ -368,6 +478,90 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.HasIndex("GroupID");
 
                     b.ToTable("GroupComments");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("NotificationID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NotificationID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RelatedEntityId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("NotificationID");
+
+                    b.HasIndex("UserId", "IsRead", "IsDeleted");
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.PrivateChat", b =>
+                {
+                    b.Property<int>("PrivateChatID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PrivateChatID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("User1Id")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("User1LastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("User2Id")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("User2LastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PrivateChatID");
+
+                    b.HasIndex("User1Id", "User2Id")
+                        .IsUnique();
+
+                    b.HasIndex("User2Id", "User1Id")
+                        .IsUnique();
+
+                    b.ToTable("PrivateChats", t =>
+                        {
+                            t.HasCheckConstraint("CK_PrivateChat_NotSelf", "[User1Id] != [User2Id]");
+                        });
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.Role", b =>
@@ -541,6 +735,38 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.ToTable("UserFavoriteTrips");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.UserFollow", b =>
+                {
+                    b.Property<int>("UserFollowID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("UserFollowID"));
+
+                    b.Property<DateTime>("FollowedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FollowerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("FollowingId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("UserFollowID");
+
+                    b.HasIndex("FollowingId");
+
+                    b.HasIndex("FollowerId", "FollowingId")
+                        .IsUnique();
+
+                    b.ToTable("UserFollows", t =>
+                        {
+                            t.HasCheckConstraint("CK_UserFollow_NotSelf", "[FollowerId] != [FollowingId]");
+                        });
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.UserGroup", b =>
                 {
                     b.Property<string>("UserID")
@@ -618,6 +844,31 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("DailyPlan");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.GroupChat", "GroupChat")
+                        .WithMany("Messages")
+                        .HasForeignKey("GroupChatId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("RouteCraft.Domain.Entities.PrivateChat", "PrivateChat")
+                        .WithMany("Messages")
+                        .HasForeignKey("PrivateChatId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "Sender")
+                        .WithMany("SentMessages")
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GroupChat");
+
+                    b.Navigation("PrivateChat");
+
+                    b.Navigation("Sender");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.DailyPlan", b =>
                 {
                     b.HasOne("RouteCraft.Domain.Entities.TravelPlan", "TravelPlan")
@@ -640,6 +891,36 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("ActivityType");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChat", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.Group", "Group")
+                        .WithMany("GroupChats")
+                        .HasForeignKey("GroupID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChatParticipant", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.GroupChat", "GroupChat")
+                        .WithMany("Participants")
+                        .HasForeignKey("GroupChatID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "User")
+                        .WithMany("GroupChatParticipants")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GroupChat");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.GroupComment", b =>
                 {
                     b.HasOne("RouteCraft.Domain.Entities.AppUser", "Author")
@@ -657,6 +938,36 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "User")
+                        .WithMany("Notifications")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.PrivateChat", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "User1")
+                        .WithMany("PrivateChatsAsUser1")
+                        .HasForeignKey("User1Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "User2")
+                        .WithMany("PrivateChatsAsUser2")
+                        .HasForeignKey("User2Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User1");
+
+                    b.Navigation("User2");
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.TravelPlan", b =>
@@ -727,6 +1038,25 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.UserFollow", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "Follower")
+                        .WithMany("Following")
+                        .HasForeignKey("FollowerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "Following")
+                        .WithMany("Followers")
+                        .HasForeignKey("FollowingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Follower");
+
+                    b.Navigation("Following");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.UserGroup", b =>
                 {
                     b.HasOne("RouteCraft.Domain.Entities.Group", "Group")
@@ -757,11 +1087,25 @@ namespace RouteCraft.Infrastructure.Migrations
 
                     b.Navigation("FavoriteTrips");
 
+                    b.Navigation("Followers");
+
+                    b.Navigation("Following");
+
+                    b.Navigation("GroupChatParticipants");
+
                     b.Navigation("GroupComments");
 
                     b.Navigation("Groups");
 
+                    b.Navigation("Notifications");
+
+                    b.Navigation("PrivateChatsAsUser1");
+
+                    b.Navigation("PrivateChatsAsUser2");
+
                     b.Navigation("Ratings");
+
+                    b.Navigation("SentMessages");
 
                     b.Navigation("TravelPlanComments");
                 });
@@ -775,7 +1119,21 @@ namespace RouteCraft.Infrastructure.Migrations
                 {
                     b.Navigation("Comments");
 
+                    b.Navigation("GroupChats");
+
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChat", b =>
+                {
+                    b.Navigation("Messages");
+
+                    b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.PrivateChat", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.TravelPlan", b =>

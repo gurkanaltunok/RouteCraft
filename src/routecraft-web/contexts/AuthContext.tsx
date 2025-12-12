@@ -27,17 +27,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check if user is already logged in
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
     if (token) {
-      // You could decode the token to get user info, but for now we'll just check if token exists
-      // In a real app, you might want to validate the token with the backend
-      setIsLoading(false);
-    } else {
-      setIsLoading(false);
+      // Decode token to get user info
+      try {
+        // JWT token has 3 parts: header.payload.signature
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          // Decode payload (add padding if needed)
+          let payload = parts[1];
+          payload = payload.replace(/-/g, '+').replace(/_/g, '/');
+          while (payload.length % 4) {
+            payload += '=';
+          }
+          const decoded = JSON.parse(atob(payload));
+          
+          // Get user ID from various possible claim names
+          const userId = decoded.sub || 
+                        decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ||
+                        decoded.nameidentifier ||
+                        '';
+          
+          // Get email
+          const email = decoded.email || '';
+          
+          if (userId) {
+            setUser({
+              userId,
+              email,
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error decoding token:', error);
+        console.warn('Token decode failed, but keeping token in localStorage for now'); // Debug
+        // Don't remove token immediately - might be a decode issue, not an invalid token
+        // Only remove if we're absolutely sure it's invalid
+        // Token will be validated by backend anyway
+      }
     }
+    setIsLoading(false);
   }, []);
 
   const login = async (credentials: LoginRequest) => {
     try {
       const response = await authApi.login(credentials);
+      // Token is already saved by authApi.login
+      // Set user state from response
       setUser({
         userId: response.userId,
         email: response.email,

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import NotificationBell from './NotificationBell';
 
 interface HeaderProps {
   onSearch?: (query: string) => void;
@@ -75,6 +76,19 @@ export default function Header({ onSearch }: HeaderProps) {
       <div className="flex items-center space-x-4">
         {isAuthenticated ? (
           <>
+            <Link
+              href="/feed"
+              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#1C4633] transition-colors hidden md:block"
+            >
+              Feed
+            </Link>
+            <Link
+              href="/discover"
+              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#1C4633] transition-colors hidden md:block"
+            >
+              Discover
+            </Link>
+            <NotificationBell />
             <Link
               href="/profile"
               className="w-10 h-10 rounded-full bg-[#1C4633] flex items-center justify-center text-white font-semibold hover:bg-[#1C4633]/90 transition-colors cursor-pointer"

@@ -219,3 +219,4 @@ The login page has been completely redesigned and integrated with the backend au
 
 Both components are now fully functional and integrated with the backend API.
 
+
