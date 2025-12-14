@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Map, { Marker, Source, Layer } from 'react-map-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -32,8 +32,13 @@ const difficultyColors: Record<number, string> = {
 export default function CreateRoutePage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const mapRef = useRef<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Get route type from URL parameter
+  const routeTypeFromUrl = searchParams.get('type');
+  const defaultType = routeTypeFromUrl ? parseInt(routeTypeFromUrl, 10) : 1; // Default to Trip (1)
 
   // Map state
   const [viewState, setViewState] = useState({
@@ -52,7 +57,7 @@ export default function CreateRoutePage() {
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    type: 1, // Trip
+    type: defaultType, // Use type from URL or default to Trip
     difficulty: 1, // Easy
   });
 

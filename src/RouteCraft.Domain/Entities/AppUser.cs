@@ -21,5 +21,16 @@ public class AppUser : IdentityUser
     public ICollection<UserFavoriteTrip> FavoriteTrips { get; set; } = new List<UserFavoriteTrip>();
     public ICollection<UserGroup> Groups { get; set; } = new List<UserGroup>();
     public ICollection<GroupComment> GroupComments { get; set; } = new List<GroupComment>();
+    
+    // Follow relationships
+    public ICollection<UserFollow> Followers { get; set; } = new List<UserFollow>(); // Beni takip edenler
+    public ICollection<UserFollow> Following { get; set; } = new List<UserFollow>(); // Benim takip ettiklerim
+    
+    // Chat relationships
+    public ICollection<ChatMessage> SentMessages { get; set; } = new List<ChatMessage>();
+    public ICollection<PrivateChat> PrivateChatsAsUser1 { get; set; } = new List<PrivateChat>();
+    public ICollection<PrivateChat> PrivateChatsAsUser2 { get; set; } = new List<PrivateChat>();
+    public ICollection<GroupChatParticipant> GroupChatParticipants { get; set; } = new List<GroupChatParticipant>();
+    public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 }
 

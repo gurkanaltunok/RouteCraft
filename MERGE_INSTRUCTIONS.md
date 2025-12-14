@@ -137,3 +137,4 @@ git push origin main
 - Geçmiş daha temiz kalır
 - Takım çalışması için daha uygun
 
+

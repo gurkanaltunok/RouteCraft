@@ -17,6 +17,26 @@ export default function VerifyEmailPage() {
   const [success, setSuccess] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
 
+  // Check for token on mount and redirect if needed for protected endpoints
+  useEffect(() => {
+    // This page uses [AllowAnonymous] endpoints, so token is optional
+    // But we check if token exists for better UX
+    if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('auth_token') || 
+                    localStorage.getItem('token') || 
+                    localStorage.getItem('accessToken');
+      
+      // If no token and we're trying to access a protected resource, redirect
+      // For verify-email, token is not required, so we don't redirect here
+      // But we log for debugging
+      console.log('Token check on verify-email page:', {
+        hasAuthToken: !!localStorage.getItem('auth_token'),
+        hasToken: !!localStorage.getItem('token'),
+        hasAccessToken: !!localStorage.getItem('accessToken'),
+      });
+    }
+  }, []);
+
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -45,6 +65,11 @@ export default function VerifyEmailPage() {
         setError(response.errors.join(', ') || 'Verification failed.');
       }
     } catch (err: any) {
+      // Handle 401 Unauthorized - redirect to login
+      if (err.status === 401) {
+        router.push('/login');
+        return;
+      }
       setError(err.message || 'An error occurred. Please try again.');
     } finally {
       setIsLoading(false);
@@ -69,6 +94,11 @@ export default function VerifyEmailPage() {
         setError(response.errors.join(', ') || 'Failed to resend verification code.');
       }
     } catch (err: any) {
+      // Handle 401 Unauthorized - redirect to login
+      if (err.status === 401) {
+        router.push('/login');
+        return;
+      }
       setError(err.message || 'An error occurred. Please try again.');
     } finally {
       setIsResending(false);

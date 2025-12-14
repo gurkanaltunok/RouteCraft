@@ -26,18 +26,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Check if user is already logged in
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    console.log('AuthContext init - Token exists?', !!token); // Debug
     if (token) {
-      // You could decode the token to get user info, but for now we'll just check if token exists
-      // In a real app, you might want to validate the token with the backend
-      setIsLoading(false);
+      // Decode token to get user info
+      try {
+        // JWT token has 3 parts: header.payload.signature
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          // Decode payload (add padding if needed)
+          let payload = parts[1];
+          payload = payload.replace(/-/g, '+').replace(/_/g, '/');
+          while (payload.length % 4) {
+            payload += '=';
+          }
+          const decoded = JSON.parse(atob(payload));
+          
+          // Get user ID from various possible claim names
+          const userId = decoded.sub || 
+                        decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ||
+                        decoded.nameidentifier ||
+                        '';
+          
+          // Get email
+          const email = decoded.email || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] || '';
+          
+          if (userId) {
+            console.log('AuthContext: Setting user from token', { userId, email }); // Debug
+            setUser({
+              userId,
+              email,
+            });
+          } else {
+            console.warn('AuthContext: Token exists but no userId found in claims'); // Debug
+          }
+        }
+      } catch (error) {
+        console.error('Error decoding token:', error);
+        console.warn('Token decode failed, but keeping token in localStorage for now'); // Debug
+        // Don't remove token immediately - might be a decode issue, not an invalid token
+        // Only remove if we're absolutely sure it's invalid
+        // Token will be validated by backend anyway
+      }
     } else {
-      setIsLoading(false);
+      console.warn('AuthContext: No token found in localStorage'); // Debug
     }
+    setIsLoading(false);
   }, []);
 
   const login = async (credentials: LoginRequest) => {
     try {
       const response = await authApi.login(credentials);
+      // Token is already saved by authApi.login
+      // Verify token was saved
+      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      if (!token) {
+        console.error('CRITICAL: Token was not saved after login!');
+        throw new Error('Failed to save authentication token');
+      }
+      console.log('Login successful, token verified in localStorage'); // Debug
+      
+      // Set user state from response
       setUser({
         userId: response.userId,
         email: response.email,
@@ -64,12 +112,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  // Check both user state and token for authentication
+  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const isAuthenticated = !!user && !!token;
+
   return (
     <AuthContext.Provider
       value={{
         user,
         isLoading,
-        isAuthenticated: !!user,
+        isAuthenticated,
         login,
         register,
         logout,

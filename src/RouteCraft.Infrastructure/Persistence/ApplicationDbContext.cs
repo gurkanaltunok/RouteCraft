@@ -22,6 +22,14 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
     public DbSet<Group> Groups { get; set; } = default!;
     public DbSet<UserGroup> UserGroups { get; set; } = default!;
     public DbSet<GroupComment> GroupComments { get; set; } = default!;
+    
+    // Follow and Chat entities
+    public DbSet<UserFollow> UserFollows { get; set; } = default!;
+    public DbSet<ChatMessage> ChatMessages { get; set; } = default!;
+    public DbSet<GroupChat> GroupChats { get; set; } = default!;
+    public DbSet<PrivateChat> PrivateChats { get; set; } = default!;
+    public DbSet<GroupChatParticipant> GroupChatParticipants { get; set; } = default!;
+    public DbSet<Notification> Notifications { get; set; } = default!;
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
     {
@@ -215,6 +223,131 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
         // Filter out pending, rejected, deleted comments (only show approved and not deleted)
         builder.Entity<TravelPlanComment>().HasQueryFilter(c => c.Status == CommentStatus.Approved && !c.IsDeleted);
         builder.Entity<GroupComment>().HasQueryFilter(gc => gc.Status == CommentStatus.Approved && !gc.IsDeleted);
+
+        // --- 8. Configure Follow and Chat Relationships ---
+
+        // UserFollow relationships
+        builder.Entity<UserFollow>(entity =>
+        {
+            entity.HasKey(e => e.UserFollowID);
+            
+            // Unique constraint: A user can only follow another user once
+            entity.HasIndex(e => new { e.FollowerId, e.FollowingId }).IsUnique();
+            
+            // Prevent self-follow
+            entity.HasCheckConstraint("CK_UserFollow_NotSelf", "[FollowerId] != [FollowingId]");
+            
+            entity.HasOne(uf => uf.Follower)
+                  .WithMany(u => u.Following)
+                  .HasForeignKey(uf => uf.FollowerId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasOne(uf => uf.Following)
+                  .WithMany(u => u.Followers)
+                  .HasForeignKey(uf => uf.FollowingId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ChatMessage relationships
+        builder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasKey(e => e.ChatMessageID);
+            
+            // Message must belong to either GroupChat or PrivateChat, not both
+            entity.HasCheckConstraint("CK_ChatMessage_OneChatType", 
+                "([GroupChatId] IS NULL AND [PrivateChatId] IS NOT NULL) OR ([GroupChatId] IS NOT NULL AND [PrivateChatId] IS NULL)");
+            
+            entity.HasOne(cm => cm.Sender)
+                  .WithMany(u => u.SentMessages)
+                  .HasForeignKey(cm => cm.SenderId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasOne(cm => cm.GroupChat)
+                  .WithMany(gc => gc.Messages)
+                  .HasForeignKey(cm => cm.GroupChatId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            entity.HasOne(cm => cm.PrivateChat)
+                  .WithMany(pc => pc.Messages)
+                  .HasForeignKey(cm => cm.PrivateChatId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // GroupChat relationships
+        builder.Entity<GroupChat>(entity =>
+        {
+            entity.HasKey(e => e.GroupChatID);
+            
+            entity.HasOne(gc => gc.Group)
+                  .WithMany(g => g.GroupChats)
+                  .HasForeignKey(gc => gc.GroupID)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // PrivateChat relationships
+        builder.Entity<PrivateChat>(entity =>
+        {
+            entity.HasKey(e => e.PrivateChatID);
+            
+            // Unique constraint: A pair of users can only have one private chat
+            entity.HasIndex(e => new { e.User1Id, e.User2Id }).IsUnique();
+            entity.HasIndex(e => new { e.User2Id, e.User1Id }).IsUnique();
+            
+            // Prevent self-chat
+            entity.HasCheckConstraint("CK_PrivateChat_NotSelf", "[User1Id] != [User2Id]");
+            
+            entity.HasOne(pc => pc.User1)
+                  .WithMany(u => u.PrivateChatsAsUser1)
+                  .HasForeignKey(pc => pc.User1Id)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
+            entity.HasOne(pc => pc.User2)
+                  .WithMany(u => u.PrivateChatsAsUser2)
+                  .HasForeignKey(pc => pc.User2Id)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // GroupChatParticipant relationships
+        builder.Entity<GroupChatParticipant>(entity =>
+        {
+            entity.HasKey(e => e.GroupChatParticipantID);
+            
+            // Unique constraint: A user can only be a participant once per chat
+            entity.HasIndex(e => new { e.GroupChatID, e.UserId }).IsUnique();
+            
+            entity.HasOne(gcp => gcp.GroupChat)
+                  .WithMany(gc => gc.Participants)
+                  .HasForeignKey(gcp => gcp.GroupChatID)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            entity.HasOne(gcp => gcp.User)
+                  .WithMany(u => u.GroupChatParticipants)
+                  .HasForeignKey(gcp => gcp.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Filter out soft-deleted chat entities
+        builder.Entity<ChatMessage>().HasQueryFilter(cm => !cm.IsDeleted);
+        builder.Entity<GroupChat>().HasQueryFilter(gc => !gc.IsDeleted);
+        builder.Entity<PrivateChat>().HasQueryFilter(pc => !pc.IsDeleted);
+        builder.Entity<GroupChatParticipant>().HasQueryFilter(gcp => !gcp.HasLeft);
+
+        // Notification relationships
+        builder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.NotificationID);
+            
+            entity.HasOne(n => n.User)
+                  .WithMany(u => u.Notifications)
+                  .HasForeignKey(n => n.UserId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            // Index for faster queries
+            entity.HasIndex(e => new { e.UserId, e.IsRead, e.IsDeleted });
+        });
+
+        // Filter out deleted notifications
+        builder.Entity<Notification>().HasQueryFilter(n => !n.IsDeleted);
     }
 }
 

@@ -54,3 +54,4 @@ export default function MapControls({ onStyleChange, currentStyle, onFullscreen,
   );
 }
 
+

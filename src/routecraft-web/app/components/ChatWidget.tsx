@@ -1,0 +1,372 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { chatApi, ChatMessageDto, PrivateChatDto } from '@/lib/api/chat';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+
+type ChatTab = 'private' | 'group';
+
+export default function ChatWidget() {
+  const { user, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<ChatTab>('private');
+  const [privateChats, setPrivateChats] = useState<PrivateChatDto[]>([]);
+  const [selectedChat, setSelectedChat] = useState<PrivateChatDto | null>(null);
+  const [messages, setMessages] = useState<ChatMessageDto[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Scroll to bottom when messages change
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // Focus input when chat opens
+  useEffect(() => {
+    if (isOpen && selectedChat) {
+      inputRef.current?.focus();
+    }
+  }, [isOpen, selectedChat]);
+
+  // Load private chats when widget opens
+  useEffect(() => {
+    if (isOpen && activeTab === 'private' && isAuthenticated && !selectedChat) {
+      loadPrivateChats();
+    }
+  }, [isOpen, activeTab, isAuthenticated]);
+
+  const loadPrivateChats = async () => {
+    setIsLoading(true);
+    try {
+      const chats = await chatApi.getUserPrivateChats();
+      setPrivateChats(chats);
+    } catch (error) {
+      console.error('Error loading private chats:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Load messages when chat is selected
+  useEffect(() => {
+    if (selectedChat && isAuthenticated) {
+      loadMessages();
+    }
+  }, [selectedChat]);
+
+  const loadMessages = async () => {
+    if (!selectedChat) return;
+
+    setIsLoading(true);
+    try {
+      const msgs = await chatApi.getPrivateChatMessages(selectedChat.privateChatID);
+      setMessages(msgs);
+    } catch (error) {
+      console.error('Error loading messages:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim() || !selectedChat || isSending) return;
+
+    setIsSending(true);
+    try {
+      const message = await chatApi.sendMessage({
+        content: newMessage.trim(),
+        privateChatId: selectedChat.privateChatID,
+      });
+
+      setMessages((prev) => [...prev, message]);
+      setNewMessage('');
+      
+      // Update chat's last message
+      setSelectedChat((prev) => 
+        prev ? { ...prev, lastMessage: message, unreadCount: 0 } : null
+      );
+      showToast('Message sent', 'success');
+    } catch (error) {
+      console.error('Error sending message:', error);
+      showToast('Error sending message', 'error');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const formatTime = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const minutes = Math.floor(diff / 60000);
+
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes}m`;
+    if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+    
+    return date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+  };
+
+  if (!isAuthenticated) return null;
+
+  return (
+    <>
+      {/* Chat Button - Fixed bottom right */}
+      {!isOpen && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="fixed bottom-6 right-6 z-50 bg-[#1C4633] hover:bg-[#1C4633]/90 text-white rounded-full p-4 shadow-lg transition-all duration-200 hover:scale-110"
+          aria-label="Open chat"
+        >
+          <svg
+            className="w-6 h-6"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+            />
+          </svg>
+        </button>
+      )}
+
+      {/* Chat Panel */}
+      {isOpen && (
+        <div className="fixed bottom-6 right-6 z-50 w-96 h-[600px] bg-white rounded-lg shadow-2xl flex flex-col border border-gray-200">
+          {/* Header */}
+          <div className="bg-[#1C4633] text-white p-4 rounded-t-lg flex items-center justify-between">
+            <h3 className="font-semibold text-lg">Messages</h3>
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                setSelectedChat(null);
+                setMessages([]);
+              }}
+              className="hover:bg-[#1C4633]/80 rounded-full p-1 transition-colors"
+              aria-label="Close chat"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex border-b border-gray-200">
+            <button
+              onClick={() => {
+                setActiveTab('private');
+                setSelectedChat(null);
+                setMessages([]);
+              }}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+                activeTab === 'private'
+                  ? 'text-[#1C4633] border-b-2 border-[#1C4633]'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Private Messages
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('group');
+                setSelectedChat(null);
+                setMessages([]);
+              }}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-colors ${
+                activeTab === 'group'
+                  ? 'text-[#1C4633] border-b-2 border-[#1C4633]'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Group Chats
+            </button>
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 overflow-hidden flex flex-col">
+            {!selectedChat ? (
+              // Chat List
+              <div className="flex-1 overflow-y-auto">
+                {activeTab === 'private' ? (
+                  isLoading ? (
+                    <div className="text-center text-gray-500 py-8">
+                      <p className="text-sm">Loading...</p>
+                    </div>
+                  ) : privateChats.length === 0 ? (
+                    <div className="text-center text-gray-500 py-8 px-4">
+                      <p className="text-sm">No private messages yet</p>
+                      <p className="text-xs mt-2">Visit a user's profile to send a message</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-200">
+                      {privateChats.map((chat) => (
+                        <button
+                          key={chat.privateChatID}
+                          onClick={() => setSelectedChat(chat)}
+                          className="w-full p-3 hover:bg-gray-50 transition-colors text-left flex items-center gap-3"
+                        >
+                          <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+                            {chat.otherUser?.imageUrl ? (
+                              <img src={chat.otherUser.imageUrl} alt={chat.otherUser.userName} className="w-full h-full object-cover" />
+                            ) : (
+                              <span className="text-[#1C4633] text-sm font-medium">
+                                {chat.otherUser?.userName?.[0]?.toUpperCase() || 'U'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <p className="font-medium text-sm text-gray-900 truncate">
+                                {chat.otherUser?.userName || 'User'}
+                              </p>
+                              {chat.unreadCount > 0 && (
+                                <span className="bg-[#1C4633] text-white text-xs font-semibold rounded-full px-2 py-0.5 flex-shrink-0">
+                                  {chat.unreadCount}
+                                </span>
+                              )}
+                            </div>
+                            {chat.lastMessage && (
+                              <p className="text-xs text-gray-500 truncate">
+                                {chat.lastMessage.content}
+                              </p>
+                            )}
+                            {chat.lastMessage && (
+                              <p className="text-xs text-gray-400 mt-1">
+                                {formatTime(chat.lastMessage.sentAt)}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <div className="text-center text-gray-500 py-8 px-4">
+                    <p className="text-sm">Group chats will appear here</p>
+                    <p className="text-xs mt-2">Group chats coming soon</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              // Messages
+              <>
+                {/* Chat Header */}
+                <div className="border-b border-gray-200 p-3 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden">
+                    {selectedChat.otherUser?.imageUrl ? (
+                      <img src={selectedChat.otherUser.imageUrl} alt={selectedChat.otherUser.userName} />
+                    ) : (
+                      <span className="text-gray-600 text-sm font-medium">
+                        {selectedChat.otherUser?.userName?.[0]?.toUpperCase() || 'U'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-sm">{selectedChat.otherUser?.userName || 'Kullanıcı'}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setSelectedChat(null);
+                      setMessages([]);
+                    }}
+                    className="text-gray-500 hover:text-gray-700"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                </div>
+
+                {/* Messages List */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  {isLoading ? (
+                    <div className="text-center text-gray-500 py-8">
+                      <p className="text-sm">Loading messages...</p>
+                    </div>
+                  ) : messages.length === 0 ? (
+                    <div className="text-center text-gray-500 py-8">
+                      <p className="text-sm">No messages yet</p>
+                      <p className="text-xs mt-2">Send your first message!</p>
+                    </div>
+                  ) : (
+                    messages.map((message) => {
+                      const isOwn = message.senderId === user?.userId;
+                      return (
+                        <div
+                          key={message.chatMessageID}
+                          className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
+                        >
+                          <div
+                            className={`max-w-[75%] rounded-lg px-3 py-2 ${
+                              isOwn
+                                ? 'bg-[#1C4633] text-white'
+                                : 'bg-gray-100 text-[#1C4633]'
+                            }`}
+                          >
+                            {!isOwn && (
+                              <p className="text-xs font-medium mb-1 opacity-75 text-[#1C4633]">
+                                {message.senderName}
+                              </p>
+                            )}
+                            <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                            <p className={`text-xs mt-1 ${isOwn ? 'text-white/70' : 'text-[#1C4633]/70'}`}>
+                              {formatTime(message.sentAt)}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Message Input */}
+                <form onSubmit={handleSendMessage} className="border-t border-gray-200 p-3">
+                  <div className="flex gap-2">
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      placeholder="Type a message..."
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]"
+                      disabled={isSending}
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newMessage.trim() || isSending}
+                      className="bg-[#1C4633] text-white px-4 py-2 rounded-lg hover:bg-[#1C4633]/90 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {isSending ? (
+                        <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                      ) : (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+

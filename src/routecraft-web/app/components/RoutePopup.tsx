@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { TravelPlanDto } from '@/lib/api/travelPlans';
+import StarRating from './StarRating';
+import FavoriteButton from './FavoriteButton';
 
 interface RoutePopupProps {
   travelPlan: TravelPlanDto;
@@ -62,16 +64,33 @@ export default function RoutePopup({ travelPlan, onClose, onViewDetails, onEdit,
             <span>{(travelPlan.totalDistanceInMeters / 1000).toFixed(1)} km</span>
           </div>
         )}
-        {travelPlan.averageRating > 0 && (
-          <div className="flex items-center text-gray-700">
-            <span className="mr-2">⭐</span>
-            <span>{travelPlan.averageRating.toFixed(1)} ({travelPlan.totalRatings} değerlendirme)</span>
-          </div>
-        )}
         <div className="flex items-center text-gray-700">
           <span className="mr-2">👤</span>
           <span>{travelPlan.creatorName}</span>
         </div>
+      </div>
+
+      {/* Star Rating Component */}
+      <div className="mb-3 pb-3 border-b border-gray-200">
+        <StarRating
+          travelPlanId={travelPlan.travelPlanID}
+          averageRating={travelPlan.averageRating}
+          totalRatings={travelPlan.totalRatings}
+          onRatingChange={() => {
+            // Rating değiştiğinde parent component'i bilgilendir
+            if (onViewDetails) {
+              // Detay sayfasına yönlendir veya yenile
+            }
+          }}
+        />
+      </div>
+
+      {/* Favorite Button */}
+      <div className="mb-3 flex items-center justify-center">
+        <FavoriteButton
+          travelPlanId={travelPlan.travelPlanID}
+          size="md"
+        />
       </div>
 
       <div className="flex gap-2">

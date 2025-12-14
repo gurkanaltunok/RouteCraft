@@ -6,7 +6,7 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
-  token: string;
+  token: string; // Backend returns "Token" but JSON serialization converts to "token"
   email: string;
   userId: string;
   expiresAt: string;
@@ -55,8 +55,55 @@ export interface UserEmailStatusResponse {
 export const authApi = {
   login: async (request: LoginRequest): Promise<LoginResponse> => {
     const response = await apiClient.post<LoginResponse>('/api/auth/login', request);
-    if (response.token) {
-      apiClient.setToken(response.token);
+    console.log('=== LOGIN RESPONSE DEBUG ===');
+    console.log('Full response:', JSON.stringify(response, null, 2)); // Debug
+    console.log('Response type:', typeof response); // Debug
+    console.log('Response keys:', response ? Object.keys(response) : 'null'); // Debug
+    console.log('response.token:', response?.token); // Debug
+    console.log('response.Token:', (response as any)?.Token); // Debug (case-sensitive check)
+    console.log('==========================');
+    
+    // Try both lowercase and uppercase token property
+    const token = response?.token || (response as any)?.Token;
+    
+    if (response && token) {
+      console.log('Setting token:', token.substring(0, 20) + '...'); // Debug
+      
+      // Save token directly to localStorage first
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('auth_token', token);
+          console.log('Token saved directly to localStorage'); // Debug
+          
+          // Verify immediately
+          const verifyToken = localStorage.getItem('auth_token');
+          console.log('Token verification:', {
+            exists: !!verifyToken,
+            length: verifyToken?.length || 0,
+            matches: verifyToken === token,
+            allKeys: Object.keys(localStorage),
+          }); // Debug
+          
+          if (!verifyToken || verifyToken !== token) {
+            console.error('CRITICAL: Token was not saved correctly!');
+            console.error('Expected:', token.substring(0, 20));
+            console.error('Got:', verifyToken?.substring(0, 20) || 'null');
+          } else {
+            console.log('✅ Token successfully saved and verified!');
+          }
+        } catch (error) {
+          console.error('Error saving token to localStorage:', error);
+        }
+      }
+      
+      // Also call setToken for consistency
+      apiClient.setToken(token);
+    } else {
+      console.error('❌ No token in response!', {
+        response: response,
+        hasToken: !!response?.token,
+        hasTokenUpper: !!(response as any)?.Token,
+      }); // Debug
     }
     return response;
   },
@@ -81,5 +128,6 @@ export const authApi = {
     apiClient.removeToken();
   },
 };
+
 
 

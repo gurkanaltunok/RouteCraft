@@ -2,6 +2,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import Map, { Marker, Source, Layer, Popup } from 'react-map-gl';
 import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
 import 'mapbox-gl/dist/mapbox-gl.css';
@@ -37,6 +38,7 @@ const getRouteLayerStyle = (difficulty: number, type: number) => ({
 });
 
 function AppMap() {
+  const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const mapRef = React.useRef<any>(null);
   const geocoderRef = React.useRef<MapboxGeocoder | null>(null);
@@ -536,6 +538,11 @@ function AppMap() {
             <RoutePopup
               travelPlan={selectedPlan}
               onClose={() => {
+                setSelectedPlan(null);
+                setPopupLocation(null);
+              }}
+              onViewDetails={() => {
+                router.push(`/routes/${selectedPlan.travelPlanID}`);
                 setSelectedPlan(null);
                 setPopupLocation(null);
               }}

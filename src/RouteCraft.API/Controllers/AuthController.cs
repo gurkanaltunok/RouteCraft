@@ -19,6 +19,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [AllowAnonymous]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         try
@@ -39,6 +40,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [AllowAnonymous]
     public async Task<ActionResult<RegisterResponse>> Register([FromBody] RegisterRequest request)
     {
         try
@@ -59,6 +61,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("verify-email")]
+    [AllowAnonymous]
     public async Task<ActionResult<VerifyEmailResponse>> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
         try
@@ -79,6 +82,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("resend-verification-code")]
+    [AllowAnonymous]
     public async Task<ActionResult<ResendVerificationCodeResponse>> ResendVerificationCode([FromBody] ResendVerificationCodeRequest request)
     {
         try

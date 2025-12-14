@@ -35,6 +35,15 @@ export const travelPlansApi = {
     return apiClient.get<TravelPlanDto[]>('/api/travelplans');
   },
 
+  getByType: async (routeType: number, searchQuery?: string): Promise<TravelPlanDto[]> => {
+    const params = new URLSearchParams();
+    params.append('type', routeType.toString());
+    if (searchQuery) {
+      params.append('search', searchQuery);
+    }
+    return apiClient.get<TravelPlanDto[]>(`/api/travelplans?${params.toString()}`);
+  },
+
   getById: async (id: number): Promise<TravelPlanDto> => {
     return apiClient.get<TravelPlanDto>(`/api/travelplans/${id}`);
   },
@@ -49,6 +58,13 @@ export const travelPlansApi = {
 
   delete: async (id: number): Promise<void> => {
     return apiClient.delete<void>(`/api/travelplans/${id}`);
+  },
+
+  getFeed: async (skip = 0, take = 20): Promise<TravelPlanDto[]> => {
+    const params = new URLSearchParams();
+    params.append('skip', skip.toString());
+    params.append('take', take.toString());
+    return apiClient.get<TravelPlanDto[]>(`/api/travelplans/feed?${params.toString()}`);
   },
 };
 
