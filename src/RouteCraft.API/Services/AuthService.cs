@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.Auth;
 using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure.Authentication;
 using RouteCraft.Infrastructure.Persistence;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -15,7 +17,7 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<AppUser> _userManager;
     private readonly SignInManager<AppUser> _signInManager;
-    private readonly IConfiguration _configuration;
+    private readonly JwtSettings _jwtSettings;
     private readonly ApplicationDbContext _context;
     private readonly IEmailService _emailService;
     private readonly ILogger<AuthService>? _logger;
@@ -23,14 +25,14 @@ public class AuthService : IAuthService
     public AuthService(
         UserManager<AppUser> userManager,
         SignInManager<AppUser> signInManager,
-        IConfiguration configuration,
+        IOptions<JwtSettings> jwtOptions,
         ApplicationDbContext context,
         IEmailService emailService,
         ILogger<AuthService>? logger = null)
     {
         _userManager = userManager;
         _signInManager = signInManager;
-        _configuration = configuration;
+        _jwtSettings = jwtOptions.Value;
         _context = context;
         _emailService = emailService;
         _logger = logger;
@@ -237,11 +239,11 @@ public class AuthService : IAuthService
 
     private string GenerateJwtToken(AppUser user)
     {
-        var jwtSettings = _configuration.GetSection("JwtSettings");
-        var secretKey = jwtSettings["SecretKey"] ?? "YourSuperSecretKeyThatShouldBeAtLeast32CharactersLong!";
-        var issuer = jwtSettings["Issuer"] ?? "RouteCraft";
-        var audience = jwtSettings["Audience"] ?? "RouteCraftUsers";
-        var expiryMinutes = int.Parse(jwtSettings["ExpiryMinutes"] ?? "1440"); // 24 saat
+        // Use the same JwtSettings instance that validation uses (from IOptions)
+        var secretKey = _jwtSettings.SecretKey;
+        var issuer = _jwtSettings.Issuer;
+        var audience = _jwtSettings.Audience;
+        var expiryMinutes = _jwtSettings.ExpiryMinutes;
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -263,7 +265,13 @@ public class AuthService : IAuthService
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
+        
+        // Log token details for debugging
+        _logger?.LogInformation("Generated JWT Token - Issuer: {Issuer}, Audience: {Audience}, Expires: {Expires}, UserId: {UserId}",
+            issuer, audience, DateTime.UtcNow.AddMinutes(expiryMinutes), user.Id);
+        
+        return tokenString;
     }
 }
 

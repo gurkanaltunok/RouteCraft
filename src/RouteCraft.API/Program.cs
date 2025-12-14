@@ -21,7 +21,11 @@ using Microsoft.Extensions.Logging;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    });
 builder.Services.AddEndpointsApiExplorer();
 
 // Swagger configuration with JWT support
@@ -69,29 +73,7 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.Lockout.AllowedForNewUsers = true;
 });
 
-// Override JWT settings to use NameIdentifier claim
-var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = jwtSettings["SecretKey"] ?? "YourSuperSecretKeyThatShouldBeAtLeast32CharactersLong!";
-var issuer = jwtSettings["Issuer"] ?? "RouteCraft";
-var audience = jwtSettings["Audience"] ?? "RouteCraftUsers";
-
-builder.Services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = issuer,
-        ValidAudience = audience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        ClockSkew = TimeSpan.Zero,
-        NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier,
-        RoleClaimType = System.Security.Claims.ClaimTypes.Role
-    };
-});
-
+// JWT configuration is handled in DependencyInjection.cs
 // Configure authentication to return 401 for API endpoints instead of redirecting
 builder.Services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOptions>(options =>
 {
@@ -160,11 +142,25 @@ app.Use(async (context, next) =>
     {
         var authHeader = context.Request.Headers["Authorization"].ToString();
         var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
-        logger.LogInformation("API Request: {Path}, Authorization: {AuthHeader}", 
-            context.Request.Path, 
+        logger.LogInformation("=== API REQUEST ===");
+        logger.LogInformation("Path: {Path}", context.Request.Path);
+        logger.LogInformation("Method: {Method}", context.Request.Method);
+        logger.LogInformation("Authorization: {AuthHeader}", 
             string.IsNullOrEmpty(authHeader) ? "MISSING" : authHeader.Substring(0, Math.Min(50, authHeader.Length)) + "...");
+        
+        // After authentication, log the result
+        await next();
+        
+        logger.LogInformation("Response Status: {StatusCode}", context.Response.StatusCode);
+        if (context.Response.StatusCode == 401)
+        {
+            logger.LogWarning("401 Unauthorized response for: {Path}", context.Request.Path);
+        }
     }
-    await next();
+    else
+    {
+        await next();
+    }
 });
 
 app.UseAuthentication();

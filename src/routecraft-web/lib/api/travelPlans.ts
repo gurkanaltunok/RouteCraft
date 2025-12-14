@@ -35,6 +35,15 @@ export const travelPlansApi = {
     return apiClient.get<TravelPlanDto[]>('/api/travelplans');
   },
 
+  getByType: async (routeType: number, searchQuery?: string): Promise<TravelPlanDto[]> => {
+    const params = new URLSearchParams();
+    params.append('type', routeType.toString());
+    if (searchQuery) {
+      params.append('search', searchQuery);
+    }
+    return apiClient.get<TravelPlanDto[]>(`/api/travelplans?${params.toString()}`);
+  },
+
   getById: async (id: number): Promise<TravelPlanDto> => {
     return apiClient.get<TravelPlanDto>(`/api/travelplans/${id}`);
   },

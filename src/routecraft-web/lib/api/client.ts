@@ -11,8 +11,18 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
+    // Get token FIRST and log it clearly
     const token = this.getToken();
-    console.log('API Request:', endpoint, 'Token exists?', !!token); // Debug
+    console.log('=== API REQUEST DEBUG ===');
+    console.log('Endpoint:', endpoint);
+    console.log('Token exists?', !!token);
+    if (token) {
+      console.log('Token found:', token.substring(0, 30) + '...');
+    } else {
+      console.warn('⚠️ No token available for request:', endpoint);
+      console.warn('localStorage contents:', typeof window !== 'undefined' ? Object.keys(localStorage) : 'N/A (server-side)');
+    }
+    console.log('========================');
     
     // Get token FIRST and ensure it's available
     const currentToken = token;
@@ -29,7 +39,9 @@ class ApiClient {
     // Add Authorization header if token exists
     if (currentToken) {
       headers['Authorization'] = `Bearer ${currentToken}`;
-      console.log('Authorization header added:', `Bearer ${currentToken.substring(0, 20)}...`); // Debug
+      console.log('✅ Authorization header added:', `Bearer ${currentToken.substring(0, 20)}...`); // Debug
+    } else {
+      console.warn('❌ No Authorization header added - token missing'); // Debug
     }
     
     // Build request options - DO NOT spread options, build from scratch
@@ -81,15 +93,52 @@ class ApiClient {
     if (!response.ok) {
       // 401 Unauthorized - token might be invalid or expired
       if (response.status === 401) {
-        // Don't remove token immediately - might be a backend issue
-        // Only remove if we're sure token is invalid
         console.warn('401 Unauthorized received. Token was:', this.getToken() ? 'present' : 'missing'); // Debug
-        // Only remove token if it exists (to avoid removing valid tokens due to backend issues)
+        
+        // Check if this is a login/register endpoint - don't remove token for those
+        const isAuthEndpoint = endpoint.includes('/api/auth/login') || 
+                               endpoint.includes('/api/auth/register') ||
+                               endpoint.includes('/api/auth/verify-email') ||
+                               endpoint.includes('/api/auth/resend-verification-code');
+        
+        // Only remove token and redirect if:
+        // 1. Token exists (we had a token but it was rejected)
+        // 2. It's NOT an auth endpoint (login/register/verify can fail without invalidating existing token)
+        // 3. It's NOT a notification endpoint (notifications might fail for other reasons)
         const currentToken = this.getToken();
-        if (currentToken) {
-          console.warn('Removing token due to 401 error'); // Debug
-          this.removeToken();
+        const isNotificationEndpoint = endpoint.includes('/api/notifications');
+        
+        if (currentToken && !isAuthEndpoint && !isNotificationEndpoint) {
+          // Token exists but was rejected - might be expired or invalid
+          // Try to get error details from response
+          try {
+            const errorData = await response.clone().json();
+            // Only remove if backend explicitly says token is invalid
+            if (errorData.message && (errorData.message.includes('token') || errorData.message.includes('expired'))) {
+              console.warn('Removing token due to explicit backend rejection'); // Debug
+              this.removeToken();
+              
+              // Redirect to login page if we're in the browser
+              if (typeof window !== 'undefined') {
+                window.location.href = '/login';
+                return; // Prevent further execution
+              }
+            } else {
+              console.warn('401 received but keeping token - might be endpoint-specific issue'); // Debug
+            }
+          } catch {
+            // If response is not JSON, be conservative and keep token
+            console.warn('401 received but keeping token - cannot parse error response'); // Debug
+          }
+        } else if (!currentToken && !isAuthEndpoint) {
+          // No token and not an auth endpoint - redirect to login
+          console.warn('401 received but no token was sent - redirecting to login'); // Debug
+          if (typeof window !== 'undefined') {
+            window.location.href = '/login';
+            return; // Prevent further execution
+          }
         }
+        
         const error = new Error('Unauthorized');
         (error as any).status = 401;
         throw error;
@@ -125,17 +174,30 @@ class ApiClient {
 
   private getToken(): string | null {
     if (typeof window === 'undefined') {
-      console.warn('getToken: window is undefined'); // Debug
+      console.warn('getToken: window is undefined (server-side)'); // Debug
       return null;
     }
     
     try {
-      const token = localStorage.getItem('auth_token');
-      // Only log if token is missing (to reduce console noise)
-      if (!token) {
-        console.warn('getToken: No token found. localStorage keys:', Object.keys(localStorage)); // Debug
+      // PRIMARY: Check 'auth_token' first (this is what login page uses)
+      const authToken = localStorage.getItem('auth_token');
+      if (authToken) {
+        console.log('Token found: auth_token', authToken.substring(0, 20) + '...'); // Debug
+        return authToken;
       }
-      return token;
+      
+      // FALLBACK: Check other possible keys
+      const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+      if (token) {
+        console.warn('Token found in alternate key (token/accessToken). Consider migrating to auth_token'); // Debug
+        console.log('Token found:', token.substring(0, 20) + '...'); // Debug
+        return token;
+      }
+      
+      // No token found
+      console.warn('getToken: No token found. localStorage keys:', Object.keys(localStorage)); // Debug
+      console.warn('getToken: Tried keys: auth_token, token, accessToken'); // Debug
+      return null;
     } catch (error) {
       console.error('Error reading token from localStorage:', error); // Debug
       return null;

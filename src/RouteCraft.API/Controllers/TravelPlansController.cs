@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,7 @@ namespace RouteCraft.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class TravelPlansController : ControllerBase
 {
     private readonly ITravelPlanService _travelPlanService;
@@ -30,11 +31,23 @@ public class TravelPlansController : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<List<TravelPlanDto>>> GetAll()
+    public async Task<ActionResult<List<TravelPlanDto>>> GetAll([FromQuery] int? type = null, [FromQuery] string? search = null)
     {
         try
         {
-            var travelPlans = await _travelPlanService.GetAllAsync();
+            List<TravelPlanDto> travelPlans;
+            
+            if (type.HasValue)
+            {
+                // Filter by route type with optional search
+                travelPlans = await _travelPlanService.GetByTypeAsync(type.Value, search);
+            }
+            else
+            {
+                // Get all travel plans
+                travelPlans = await _travelPlanService.GetAllAsync();
+            }
+            
             return Ok(travelPlans);
         }
         catch (Exception ex)
@@ -66,26 +79,40 @@ public class TravelPlansController : ControllerBase
     }
 
     [HttpPost]
-    [AllowAnonymous]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<TravelPlanDto>> Create([FromBody] CreateTravelPlanRequest request)
     {
         try
         {
-            // Kullanıcı giriş yapmışsa onun ID'sini kullan, yoksa anonymous kullanıcı ID'sini bul
+            // Log authentication state
+            _logger.LogInformation("=== CREATE TRAVEL PLAN REQUEST ===");
+            _logger.LogInformation("User authenticated: {IsAuthenticated}", User.Identity?.IsAuthenticated ?? false);
+            _logger.LogInformation("Identity name: {IdentityName}", User.Identity?.Name ?? "null");
+            _logger.LogInformation("Authentication type: {AuthType}", User.Identity?.AuthenticationType ?? "null");
+            
+            // Log Authorization header
+            var authHeader = Request.Headers["Authorization"].ToString();
+            _logger.LogInformation("Authorization header: {AuthHeader}", 
+                string.IsNullOrEmpty(authHeader) ? "MISSING" : authHeader.Substring(0, Math.Min(50, authHeader.Length)) + "...");
+            
+            // Log all claims for debugging
+            var allClaims = User.Claims.Select(c => $"{c.Type}={c.Value}").ToList();
+            _logger.LogInformation("User claims ({Count}): {Claims}", allClaims.Count, string.Join(", ", allClaims));
+            
+            // Kullanıcı ID'sini token'dan al (Authorize attribute sayesinde kullanıcı authenticated olmalı)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             
             if (string.IsNullOrEmpty(userId))
             {
-                // Anonymous kullanıcı ID'sini bul
-                var anonymousUser = await _userManager.FindByNameAsync("anonymous");
-                if (anonymousUser == null)
-                {
-                    return BadRequest(new { message = "Sistem hatası: Anonymous kullanıcı bulunamadı." });
-                }
-                userId = anonymousUser.Id;
+                _logger.LogError("User ID not found in token claims. IsAuthenticated: {IsAuth}, Claims: {Claims}", 
+                    User.Identity?.IsAuthenticated ?? false,
+                    string.Join(", ", User.Claims.Select(c => $"{c.Type}={c.Value}")));
+                return Unauthorized(new { message = "Kullanıcı kimliği bulunamadı. Lütfen tekrar giriş yapın." });
             }
 
+            _logger.LogInformation("Creating travel plan for user: {UserId}", userId);
             var travelPlan = await _travelPlanService.CreateAsync(request, userId);
+            _logger.LogInformation("Travel plan created successfully: {TravelPlanId}", travelPlan.TravelPlanID);
             return CreatedAtAction(nameof(GetById), new { id = travelPlan.TravelPlanID }, travelPlan);
         }
         catch (Exception ex)

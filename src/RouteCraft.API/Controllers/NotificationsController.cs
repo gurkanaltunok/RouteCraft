@@ -8,9 +8,11 @@ using System.Security.Claims;
 
 namespace RouteCraft.API.Controllers;
 
-[ApiController]
+using Microsoft.AspNetCore.Authentication.JwtBearer; // Bunu ekle
+
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // <-- KİLİT NOKTA BURASI
 [Route("api/[controller]")]
-[Authorize]
+[ApiController]
 public class NotificationsController : ControllerBase
 {
     private readonly IMediator _mediator;

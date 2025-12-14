@@ -49,22 +49,32 @@ export default function NotificationBell() {
   }, [isOpen]);
 
   const loadUnreadCount = async () => {
+    if (!isAuthenticated) return;
+    
     try {
       const count = await notificationsApi.getUnreadCount();
       setUnreadCount(count);
-    } catch (error) {
-      console.error('Error loading unread count:', error);
+    } catch (error: any) {
+      // Silently fail if unauthorized - user might not be logged in yet
+      if (error?.status !== 401) {
+        console.error('Error loading unread count:', error);
+      }
     }
   };
 
   const loadNotifications = async () => {
+    if (!isAuthenticated) return;
+    
     setIsLoading(true);
     try {
       const data = await notificationsApi.getNotifications(false, 0, 20);
       setNotifications(data);
-    } catch (error) {
-      console.error('Error loading notifications:', error);
-      showToast('Error loading notifications', 'error');
+    } catch (error: any) {
+      // Only show error if it's not a 401 (unauthorized) - user might not be logged in yet
+      if (error?.status !== 401) {
+        console.error('Error loading notifications:', error);
+        showToast('Error loading notifications', 'error');
+      }
     } finally {
       setIsLoading(false);
     }

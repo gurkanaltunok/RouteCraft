@@ -26,6 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Check if user is already logged in
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    console.log('AuthContext init - Token exists?', !!token); // Debug
     if (token) {
       // Decode token to get user info
       try {
@@ -47,13 +48,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                         '';
           
           // Get email
-          const email = decoded.email || '';
+          const email = decoded.email || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] || '';
           
           if (userId) {
+            console.log('AuthContext: Setting user from token', { userId, email }); // Debug
             setUser({
               userId,
               email,
             });
+          } else {
+            console.warn('AuthContext: Token exists but no userId found in claims'); // Debug
           }
         }
       } catch (error) {
@@ -63,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Only remove if we're absolutely sure it's invalid
         // Token will be validated by backend anyway
       }
+    } else {
+      console.warn('AuthContext: No token found in localStorage'); // Debug
     }
     setIsLoading(false);
   }, []);
@@ -71,6 +77,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const response = await authApi.login(credentials);
       // Token is already saved by authApi.login
+      // Verify token was saved
+      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      if (!token) {
+        console.error('CRITICAL: Token was not saved after login!');
+        throw new Error('Failed to save authentication token');
+      }
+      console.log('Login successful, token verified in localStorage'); // Debug
+      
       // Set user state from response
       setUser({
         userId: response.userId,
@@ -98,12 +112,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  // Check both user state and token for authentication
+  const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+  const isAuthenticated = !!user && !!token;
+
   return (
     <AuthContext.Provider
       value={{
         user,
         isLoading,
-        isAuthenticated: !!user,
+        isAuthenticated,
         login,
         register,
         logout,

@@ -33,6 +33,49 @@ public class TravelPlanService : ITravelPlanService
         return travelPlans.Select(tp => MapToDto(tp)).ToList();
     }
 
+    public async Task<List<TravelPlanDto>> GetByTypeAsync(int routeType, string? searchQuery = null)
+    {
+        var query = _context.TravelPlans
+            .Include(tp => tp.Creator)
+            .Where(tp => (int)tp.Type == routeType);
+
+        // Apply search filter if provided
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            query = query.Where(tp => tp.Title.Contains(searchQuery) || 
+                                     (tp.Description != null && tp.Description.Contains(searchQuery)));
+        }
+
+        // Order by rating (descending), then by ID for consistent ordering (same ratings will be ordered by creation time)
+        var travelPlans = await query
+            .OrderByDescending(tp => tp.AverageRating)
+            .ThenByDescending(tp => tp.TravelPlanID) // Newer routes first for same ratings
+            .ToListAsync();
+        
+        // Shuffle items with the same rating for randomness
+        var groupedByRating = travelPlans.GroupBy(tp => tp.AverageRating).ToList();
+        var shuffledPlans = new List<TravelPlan>();
+        var random = new Random();
+        
+        foreach (var group in groupedByRating)
+        {
+            var items = group.ToList();
+            // Shuffle items with same rating using Fisher-Yates algorithm
+            for (int i = items.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                var temp = items[i];
+                items[i] = items[j];
+                items[j] = temp;
+            }
+            shuffledPlans.AddRange(items);
+        }
+        
+        travelPlans = shuffledPlans;
+
+        return travelPlans.Select(tp => MapToDto(tp)).ToList();
+    }
+
     public async Task<TravelPlanDto?> GetByIdAsync(int id)
     {
         var travelPlan = await _context.TravelPlans
