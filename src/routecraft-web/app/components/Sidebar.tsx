@@ -118,27 +118,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               </Link>
             );
           })}
-
-          {/* Divider */}
-          {isAuthenticated && (
-            <>
-              <div className="border-t border-[#1C4633]/20 my-4" />
-              <Link
-                href="/routes/create"
-                onClick={() => {
-                  if (window.innerWidth < 1024) {
-                    onClose();
-                  }
-                }}
-                className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-gray-700 hover:bg-[#F4F4F2] transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-                <span className="font-medium">Create New Route</span>
-              </Link>
-            </>
-          )}
         </nav>
       </aside>
     </>
