@@ -21,9 +21,9 @@ export default function Home() {
   // Auth kontrolü - ilk açılışta login'e yönlendir
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.push('/login');
+      router.replace('/login');
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [isAuthenticated, isLoading]);
 
   // Travel plans yükle
   useEffect(() => {

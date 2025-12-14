@@ -214,3 +214,6 @@ Bu raporda, profil sayfası iyileştirmeleri, kayıt sayfası kullanıcı deneyi
 
 **Not:** Bu rapor, 10 Aralık 2025 tarihinde yapılan geliştirmeleri kapsamaktadır.
 
+
+
+

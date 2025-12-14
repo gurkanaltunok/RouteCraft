@@ -5,6 +5,7 @@ using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Application.DTOs.TravelPlan;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure.Persistence;
+using System.Text.Json;
 
 namespace RouteCraft.API.Services;
 
@@ -150,6 +151,13 @@ public class TravelPlanService : ITravelPlanService
             routePath = new LineString(coordinates) { SRID = 4326 };
         }
 
+        // Serialize stops to JSON
+        string? stopsJson = null;
+        if (request.Stops != null && request.Stops.Count > 0)
+        {
+            stopsJson = JsonSerializer.Serialize(request.Stops);
+        }
+
         var travelPlan = new TravelPlan
         {
             Title = request.Title,
@@ -160,7 +168,8 @@ public class TravelPlanService : ITravelPlanService
             TotalElevationGainInMeters = totalElevationGain,
             RoutePath = routePath,
             CreatorId = creatorId,
-            IsDeleted = false
+            IsDeleted = false,
+            StopsJson = stopsJson
         };
 
         _context.TravelPlans.Add(travelPlan);
@@ -246,6 +255,13 @@ public class TravelPlanService : ITravelPlanService
             routePath = new LineString(coordinates) { SRID = 4326 };
         }
 
+        // Serialize stops to JSON
+        string? stopsJson = null;
+        if (request.Stops != null && request.Stops.Count > 0)
+        {
+            stopsJson = JsonSerializer.Serialize(request.Stops);
+        }
+
         travelPlan.Title = request.Title;
         travelPlan.Description = request.Description;
         travelPlan.Type = request.Type;
@@ -253,6 +269,7 @@ public class TravelPlanService : ITravelPlanService
         travelPlan.TotalDistanceInMeters = totalDistance;
         travelPlan.TotalElevationGainInMeters = totalElevationGain;
         travelPlan.RoutePath = routePath;
+        travelPlan.StopsJson = stopsJson;
 
         await _context.SaveChangesAsync();
 
@@ -290,6 +307,20 @@ public class TravelPlanService : ITravelPlanService
             }).ToList();
         }
 
+        // Deserialize stops from JSON
+        List<StopDto>? stops = null;
+        if (!string.IsNullOrEmpty(tp.StopsJson))
+        {
+            try
+            {
+                stops = JsonSerializer.Deserialize<List<StopDto>>(tp.StopsJson);
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Failed to deserialize stops JSON for travel plan {TravelPlanId}", tp.TravelPlanID);
+            }
+        }
+
         return new TravelPlanDto
         {
             TravelPlanID = tp.TravelPlanID,
@@ -303,7 +334,8 @@ public class TravelPlanService : ITravelPlanService
             TotalRatings = tp.TotalRatings,
             CreatorId = tp.CreatorId,
             CreatorName = tp.Creator?.UserName ?? string.Empty,
-            RoutePath = routePath
+            RoutePath = routePath,
+            Stops = stops
         };
     }
 }

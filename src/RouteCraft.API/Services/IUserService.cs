@@ -9,3 +9,6 @@ public interface IUserService
     Task<string?> UploadProfileImageAsync(string userId, IFormFile file);
 }
 
+
+
+

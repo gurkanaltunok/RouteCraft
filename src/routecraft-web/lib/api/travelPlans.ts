@@ -5,6 +5,15 @@ export interface CoordinateDto {
   latitude: number;
 }
 
+export interface StopDto {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  category?: string | null;
+}
+
 export interface TravelPlanDto {
   travelPlanID: number;
   title: string;
@@ -18,6 +27,7 @@ export interface TravelPlanDto {
   creatorId: string;
   creatorName: string;
   routePath: CoordinateDto[] | null;
+  stops: StopDto[] | null;
 }
 
 export interface CreateTravelPlanRequest {
@@ -28,6 +38,7 @@ export interface CreateTravelPlanRequest {
   totalDistanceInMeters?: number | null;
   totalElevationGainInMeters?: number | null;
   routePath?: CoordinateDto[] | null;
+  stops?: StopDto[] | null;
 }
 
 export const travelPlansApi = {
