@@ -27,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check if user is already logged in
     const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
     console.log('AuthContext init - Token exists?', !!token); // Debug
+    
     if (token) {
       // Decode token to get user info
       try {
@@ -70,6 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       console.warn('AuthContext: No token found in localStorage'); // Debug
     }
+    
+    console.log('AuthContext: Setting isLoading to false'); // Debug
     setIsLoading(false);
   }, []);
 

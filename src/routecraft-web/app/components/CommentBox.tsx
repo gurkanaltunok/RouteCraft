@@ -62,12 +62,12 @@ export default function CommentBox({
     e.preventDefault();
     
     if (!isAuthenticated) {
-      setError('Yorum yazmak için giriş yapmalısınız.');
+      setError('Please log in to write a comment.');
       return;
     }
 
     if (!newComment.trim()) {
-      setError('Lütfen bir yorum yazın.');
+      setError('Please write a comment.');
       return;
     }
 
@@ -85,13 +85,13 @@ export default function CommentBox({
         setComments(prev => [comment, ...prev]);
       } else {
         // Comment is pending, show message
-        setError('Yorumunuz onay bekliyor. Onaylandıktan sonra görünecektir.');
+        setError('Your comment is pending approval. It will appear after approval.');
       }
 
       setNewComment('');
     } catch (err: any) {
       console.error('Error submitting comment:', err);
-      setError(err.message || 'Yorum gönderilirken hata oluştu.');
+      setError(err.message || 'An error occurred while submitting the comment.');
     } finally {
       setIsSubmitting(false);
     }
@@ -103,18 +103,18 @@ export default function CommentBox({
     const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
     if (diffInSeconds < 60) {
-      return 'Az önce';
+      return 'Just now';
     } else if (diffInSeconds < 3600) {
       const minutes = Math.floor(diffInSeconds / 60);
-      return `${minutes} dakika önce`;
+      return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
     } else if (diffInSeconds < 86400) {
       const hours = Math.floor(diffInSeconds / 3600);
-      return `${hours} saat önce`;
+      return `${hours} hour${hours > 1 ? 's' : ''} ago`;
     } else if (diffInSeconds < 604800) {
       const days = Math.floor(diffInSeconds / 86400);
-      return `${days} gün önce`;
+      return `${days} day${days > 1 ? 's' : ''} ago`;
     } else {
-      return date.toLocaleDateString('tr-TR', {
+      return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -129,7 +129,7 @@ export default function CommentBox({
           <textarea
             value={newComment}
             onChange={(e) => setNewComment(e.target.value)}
-            placeholder={isAuthenticated ? 'Yorumunuzu yazın...' : 'Yorum yazmak için giriş yapın'}
+            placeholder={isAuthenticated ? 'Write your comment...' : 'Please log in to write a comment'}
             disabled={!isAuthenticated || isSubmitting}
             rows={3}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1e3a2e] disabled:bg-gray-100 disabled:cursor-not-allowed resize-none"
@@ -140,11 +140,11 @@ export default function CommentBox({
               disabled={!isAuthenticated || isSubmitting || !newComment.trim()}
               className="px-4 py-2 bg-[#1e3a2e] text-white rounded-lg hover:bg-[#2d5a3d] transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
             >
-              {isSubmitting ? 'Gönderiliyor...' : 'Yorum Gönder'}
+              {isSubmitting ? 'Submitting...' : 'Post Comment'}
             </button>
             {!isAuthenticated && (
               <span className="text-xs text-gray-500">
-                Yorum yazmak için giriş yapmalısınız
+                Please log in to write a comment
               </span>
             )}
           </div>
@@ -159,14 +159,14 @@ export default function CommentBox({
 
       <div className="flex flex-col gap-3">
         <h4 className="font-semibold text-gray-700">
-          Yorumlar ({comments.length})
+          Comments ({comments.length})
         </h4>
 
         {isLoading ? (
-          <div className="text-center text-gray-500 py-4">Yorumlar yükleniyor...</div>
+          <div className="text-center text-gray-500 py-4">Loading comments...</div>
         ) : comments.length === 0 ? (
           <div className="text-center text-gray-500 py-4">
-            Henüz yorum yok. İlk yorumu siz yazın!
+            No comments yet. Be the first to comment!
           </div>
         ) : (
           <div 
@@ -185,7 +185,7 @@ export default function CommentBox({
                     </div>
                     <div>
                       <div className="font-semibold text-gray-800 text-sm">
-                        {comment.authorName || 'Anonim Kullanıcı'}
+                        {comment.authorName || 'Anonymous User'}
                       </div>
                       <div className="text-xs text-gray-500">
                         {formatDate(comment.timestamp)}
@@ -198,7 +198,7 @@ export default function CommentBox({
                 </p>
                 {comment.toxicityScore !== null && comment.toxicityScore > 0.5 && (
                   <div className="mt-2 text-xs text-orange-600">
-                    ⚠️ Bu yorum zararlı içerik kontrolünden geçti
+                    ⚠️ This comment has been reviewed for harmful content
                   </div>
                 )}
               </div>

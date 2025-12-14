@@ -1,29 +1,82 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import { Map, Marker, Source, Layer } from 'react-map-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
+import { travelPlansApi, TravelPlanDto, CoordinateDto } from '@/lib/api/travelPlans';
+import Header from '@/app/components/Header';
+import Sidebar from '@/app/components/Sidebar';
 import StarRating from '@/app/components/StarRating';
 import FavoriteButton from '@/app/components/FavoriteButton';
 import CommentBox from '@/app/components/CommentBox';
 import { useAuth } from '@/contexts/AuthContext';
-import Link from 'next/link';
 
-export default function RouteDetailPage() {
+const difficultyColors: { [key: number]: string } = {
+  1: '#10B981', // Easy - Green
+  2: '#F59E0B', // Medium - Orange
+  3: '#EF4444', // Hard - Red
+};
+
+const difficultyLabels: Record<number, string> = {
+  1: 'Easy',
+  2: 'Medium',
+  3: 'Hard',
+};
+
+const routeTypeLabels: Record<number, string> = {
+  1: 'Trip',
+  2: 'Hiking',
+};
+
+function RouteDetailPageContent() {
   const params = useParams();
   const router = useRouter();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isLoading: authLoading } = useAuth();
   const [travelPlan, setTravelPlan] = useState<TravelPlanDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const mapRef = useRef<any>(null);
 
   const routeId = parseInt(params.id as string);
+  const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
+
+  // Map state
+  const [viewState, setViewState] = useState({
+    longitude: 33.3823,
+    latitude: 35.1856,
+    zoom: 10,
+  });
 
   useEffect(() => {
-    if (routeId) {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (routeId && isMounted) {
       loadRoute();
     }
-  }, [routeId]);
+  }, [routeId, isMounted]);
+
+  // Center map on route when loaded
+  useEffect(() => {
+    if (travelPlan?.routePath && travelPlan.routePath.length > 0) {
+      const coordinates = travelPlan.routePath;
+      const lngs = coordinates.map(c => c.longitude);
+      const lats = coordinates.map(c => c.latitude);
+      
+      const centerLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+      const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+      
+      setViewState({
+        longitude: centerLng,
+        latitude: centerLat,
+        zoom: 12,
+      });
+    }
+  }, [travelPlan]);
 
   const loadRoute = async () => {
     setIsLoading(true);
@@ -33,40 +86,68 @@ export default function RouteDetailPage() {
       setTravelPlan(plan);
     } catch (err: any) {
       console.error('Error loading route:', err);
-      setError('Rota yüklenirken hata oluştu.');
+      setError('Failed to load route. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleRatingChange = () => {
-    // Reload route to get updated rating
     loadRoute();
   };
 
-  const difficultyColors: Record<number, string> = {
-    1: 'bg-green-500',
-    2: 'bg-yellow-500',
-    3: 'bg-red-500',
-  };
+  // Convert routePath to GeoJSON for map display
+  const routeGeoJSON = travelPlan?.routePath && travelPlan.routePath.length > 0
+    ? {
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: travelPlan.routePath.map(c => [c.longitude, c.latitude]),
+        },
+      }
+    : null;
 
-  const difficultyLabels: Record<number, string> = {
-    1: 'Kolay',
-    2: 'Orta',
-    3: 'Zor',
-  };
+  // Use stops if available, otherwise extract waypoints from routePath
+  const stops = travelPlan?.stops || [];
+  const waypoints = stops.length > 0
+    ? stops.map(stop => ({
+        longitude: stop.longitude,
+        latitude: stop.latitude,
+        name: stop.name,
+        address: stop.address,
+        category: stop.category,
+      }))
+    : travelPlan?.routePath
+    ? travelPlan.routePath.filter((_, index) => {
+        // Show first, last, and every 10th point as waypoints
+        return index === 0 || index === travelPlan.routePath!.length - 1 || index % 10 === 0;
+      }).map(coord => ({
+        longitude: coord.longitude,
+        latitude: coord.latitude,
+        name: null as string | null,
+        address: null as string | null,
+        category: null as string | null,
+      }))
+    : [];
 
-  const routeTypeLabels: Record<number, string> = {
-    1: 'Gezi',
-    2: 'Yürüyüş',
-  };
+  if (authLoading || !isMounted) {
+    return (
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1e3a2e] mx-auto mb-4"></div>
-          <p className="text-gray-600">Rota yükleniyor...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading route...</p>
         </div>
       </div>
     );
@@ -74,100 +155,270 @@ export default function RouteDetailPage() {
 
   if (error || !travelPlan) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error || 'Rota bulunamadı.'}</p>
-          <Link
-            href="/"
-            className="text-[#1e3a2e] hover:underline"
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg text-center max-w-md border border-[#1C4633]/20">
+          <h2 className="text-red-600 text-xl font-bold mb-4">Route Not Found</h2>
+          <p className="text-gray-700 mb-6">{error || 'The route you are looking for does not exist.'}</p>
+          <button
+            onClick={() => router.push('/')}
+            className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors"
           >
-            Ana Sayfaya Dön
-          </Link>
+            Back to Home
+          </button>
         </div>
       </div>
     );
   }
 
+  if (!mapboxToken) {
+    return (
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-lg text-center max-w-md border border-[#1C4633]/20">
+          <h2 className="text-red-600 text-xl font-bold mb-4">Mapbox Token Required</h2>
+          <p className="text-gray-700 mb-4">Mapbox token is required to display the map.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const canEdit = isAuthenticated && user?.userId === travelPlan.creatorId;
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="mb-6">
-          <Link
-            href="/"
-            className="text-[#1e3a2e] hover:underline mb-4 inline-block"
-          >
-            ← Ana Sayfaya Dön
-          </Link>
-          <div className="flex items-start justify-between">
-            <div className="flex-1">
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                {travelPlan.title}
-              </h1>
-              <p className="text-gray-600 mb-4">{travelPlan.description}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <FavoriteButton
-                travelPlanId={travelPlan.travelPlanID}
-                size="lg"
-              />
+    <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <Header />
+      
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+        <main className="flex-1 lg:ml-64 transition-all duration-300 flex flex-col">
+          {/* Header Section */}
+          <div className="bg-white border-b border-[#1C4633]/20 p-4 shadow-sm">
+            <div className="max-w-7xl mx-auto">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <h1 className="text-3xl font-bold text-[#1C4633] mb-2">
+                    {travelPlan.title}
+                  </h1>
+                  <p className="text-gray-600 mb-4">{travelPlan.description || 'No description'}</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <FavoriteButton
+                    travelPlanId={travelPlan.travelPlanID}
+                    size="lg"
+                  />
+                </div>
+              </div>
+
+              {/* Route Info */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="bg-[#F4F4F2] rounded-lg p-3">
+                  <div className="text-xs text-gray-500 mb-1">Type</div>
+                  <div className="text-lg font-semibold text-[#1C4633]">
+                    {routeTypeLabels[travelPlan.type] || 'Unknown'}
+                  </div>
+                </div>
+                <div className="bg-[#F4F4F2] rounded-lg p-3">
+                  <div className="text-xs text-gray-500 mb-1">Difficulty</div>
+                  <div>
+                    <span
+                      className="px-3 py-1 rounded text-sm font-semibold text-white"
+                      style={{ backgroundColor: difficultyColors[travelPlan.difficulty] || '#6B7280' }}
+                    >
+                      {difficultyLabels[travelPlan.difficulty] || 'Unknown'}
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-[#F4F4F2] rounded-lg p-3">
+                  <div className="text-xs text-gray-500 mb-1">Distance</div>
+                  <div className="text-lg font-semibold text-[#1C4633]">
+                    {travelPlan.totalDistanceInMeters
+                      ? `${(travelPlan.totalDistanceInMeters / 1000).toFixed(2)} km`
+                      : 'N/A'}
+                  </div>
+                </div>
+                <div className="bg-[#F4F4F2] rounded-lg p-3">
+                  <div className="text-xs text-gray-500 mb-1">Created by</div>
+                  <div className="text-lg font-semibold text-[#1C4633]">
+                    {travelPlan.creatorName}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Route Info Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="text-sm text-gray-500 mb-1">Rota Türü</div>
-            <div className="text-lg font-semibold text-gray-900">
-              {routeTypeLabels[travelPlan.type] || 'Bilinmiyor'}
+          {/* Map and Details Section */}
+          <div className="flex flex-1 overflow-hidden">
+            {/* Map Area */}
+            <div className="flex-1 relative">
+              <Map
+                ref={mapRef}
+                {...viewState}
+                onMove={(evt: any) => setViewState(evt.viewState)}
+                mapboxAccessToken={mapboxToken}
+                style={{ width: '100%', height: '100%' }}
+                mapStyle="mapbox://styles/mapbox/streets-v12"
+              >
+                {/* Route Line */}
+                {routeGeoJSON && (
+                  <Source id="route" type="geojson" data={routeGeoJSON}>
+                    <Layer
+                      id="route-line"
+                      type="line"
+                      paint={{
+                        'line-color': difficultyColors[travelPlan.difficulty] || '#1C4633',
+                        'line-width': 4,
+                        'line-opacity': 0.8,
+                      }}
+                    />
+                  </Source>
+                )}
+
+                {/* Stop/Waypoint Markers */}
+                {waypoints.map((waypoint, index) => {
+                  const isStart = index === 0;
+                  const isEnd = index === waypoints.length - 1;
+                  
+                  return (
+                    <Marker key={index} longitude={waypoint.longitude} latitude={waypoint.latitude}>
+                      <div className="relative">
+                        {isStart ? (
+                          <div className="w-10 h-10 bg-green-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">START</span>
+                          </div>
+                        ) : isEnd ? (
+                          <div className="w-10 h-10 bg-red-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">END</span>
+                          </div>
+                        ) : (
+                          <div className="w-8 h-8 bg-[#DA922B] rounded-full border-2 border-white shadow-lg flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">{index + 1}</span>
+                          </div>
+                        )}
+                      </div>
+                    </Marker>
+                  );
+                })}
+              </Map>
+            </div>
+
+            {/* Right Panel - Details */}
+            <div className="w-96 bg-white border-l border-[#1C4633]/20 overflow-y-auto flex flex-col">
+              {/* Route Stats */}
+              <div className="p-4 border-b border-[#1C4633]/20">
+                <h3 className="text-lg font-bold text-[#1C4633] mb-3">Route Information</h3>
+                
+                <div className="space-y-3">
+                  {travelPlan.totalDistanceInMeters && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-600">Distance:</span>
+                      <span className="font-semibold text-[#1C4633]">
+                        {(travelPlan.totalDistanceInMeters / 1000).toFixed(2)} km
+                      </span>
+                    </div>
+                  )}
+                  {travelPlan.totalElevationGainInMeters && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-600">Elevation Gain:</span>
+                      <span className="font-semibold text-[#1C4633]">
+                        {travelPlan.totalElevationGainInMeters.toFixed(0)} m
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Stops:</span>
+                    <span className="font-semibold text-[#1C4633]">
+                      {stops.length > 0 ? stops.length : travelPlan.routePath?.length || 0}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Star Rating */}
+              <div className="p-4 border-b border-[#1C4633]/20">
+                <h3 className="text-lg font-bold text-[#1C4633] mb-3">Rating</h3>
+                <StarRating
+                  travelPlanId={travelPlan.travelPlanID}
+                  averageRating={travelPlan.averageRating}
+                  totalRatings={travelPlan.totalRatings}
+                  onRatingChange={handleRatingChange}
+                />
+              </div>
+
+              {/* Stops List */}
+              {waypoints.length > 0 && (
+                <div className="p-4 border-b border-[#1C4633]/20 flex-1">
+                  <h3 className="text-lg font-bold text-[#1C4633] mb-3">Trip Stops</h3>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {waypoints.map((waypoint, index) => {
+                      const isStart = index === 0;
+                      const isEnd = index === waypoints.length - 1;
+                      
+                      return (
+                        <div
+                          key={index}
+                          className="p-3 bg-[#F4F4F2] rounded border border-[#1C4633]/20"
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <div
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-bold ${
+                                isStart
+                                  ? 'bg-green-600'
+                                  : isEnd
+                                  ? 'bg-red-600'
+                                  : 'bg-[#DA922B]'
+                              }`}
+                            >
+                              {isStart ? 'S' : isEnd ? 'E' : index + 1}
+                            </div>
+                            <div className="flex-1">
+                              {waypoint.name ? (
+                                <>
+                                  <div className="font-semibold text-[#1C4633] text-sm">{waypoint.name}</div>
+                                  {waypoint.category && (
+                                    <div className="text-xs text-gray-500">{waypoint.category}</div>
+                                  )}
+                                </>
+                              ) : (
+                                <div className="text-xs text-gray-500">
+                                  {waypoint.latitude.toFixed(6)}, {waypoint.longitude.toFixed(6)}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {waypoint.address && (
+                            <div className="text-xs text-gray-600 mt-1 ml-8">{waypoint.address}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Comments Section */}
+              <div className="p-4 flex-1">
+                <h3 className="text-lg font-bold text-[#1C4633] mb-3">Comments</h3>
+                <CommentBox travelPlanId={travelPlan.travelPlanID} />
+              </div>
             </div>
           </div>
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="text-sm text-gray-500 mb-1">Zorluk Seviyesi</div>
-            <div className="flex items-center gap-2">
-              <span className={`px-2 py-1 rounded text-sm font-semibold text-white ${
-                difficultyColors[travelPlan.difficulty] || 'bg-gray-500'
-              }`}>
-                {difficultyLabels[travelPlan.difficulty] || 'Bilinmiyor'}
-              </span>
-            </div>
-          </div>
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="text-sm text-gray-500 mb-1">Mesafe</div>
-            <div className="text-lg font-semibold text-gray-900">
-              {travelPlan.totalDistanceInMeters
-                ? `${(travelPlan.totalDistanceInMeters / 1000).toFixed(1)} km`
-                : 'Bilinmiyor'}
-            </div>
-          </div>
-        </div>
-
-        {/* Star Rating Section */}
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Değerlendirme</h2>
-          <StarRating
-            travelPlanId={travelPlan.travelPlanID}
-            averageRating={travelPlan.averageRating}
-            totalRatings={travelPlan.totalRatings}
-            onRatingChange={handleRatingChange}
-          />
-        </div>
-
-        {/* Comments Section */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Yorumlar</h2>
-          <CommentBox travelPlanId={travelPlan.travelPlanID} />
-        </div>
-
-        {/* Creator Info */}
-        <div className="mt-8 text-center text-gray-500 text-sm">
-          <p>
-            Oluşturan: <span className="font-semibold">{travelPlan.creatorName}</span>
-          </p>
-        </div>
+        </main>
       </div>
     </div>
   );
 }
 
+export default function RouteDetailPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    }>
+      <RouteDetailPageContent />
+    </Suspense>
+  );
+}

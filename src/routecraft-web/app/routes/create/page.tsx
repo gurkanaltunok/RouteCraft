@@ -1,16 +1,33 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import dynamic from 'next/dynamic';
-import Map, { Marker, Source, Layer } from 'react-map-gl';
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Map, Marker, Source, Layer } from 'react-map-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { useAuth } from '@/contexts/AuthContext';
-import { travelPlansApi, CreateTravelPlanRequest, CoordinateDto } from '@/lib/api/travelPlans';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
+import { useAuth } from '@/contexts/AuthContext';
+import { travelPlansApi, CoordinateDto, StopDto, CreateTravelPlanRequest } from '@/lib/api/travelPlans';
 
-const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+interface Stop {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  category?: string;
+}
+
+interface RouteInfo {
+  distance: number;
+  duration: number;
+}
+
+const difficultyColors: { [key: number]: string } = {
+  1: '#10B981', // Easy - Green
+  2: '#F59E0B', // Medium - Orange
+  3: '#EF4444', // Hard - Red
+};
 
 const routeTypeOptions = [
   { value: 1, label: 'Trip' },
@@ -23,46 +40,59 @@ const difficultyOptions = [
   { value: 3, label: 'Hard' },
 ];
 
-const difficultyColors: Record<number, string> = {
-  1: '#10B981', // Easy - Green
-  2: '#F59E0B', // Medium - Orange
-  3: '#EF4444', // Hard - Red
-};
-
-export default function CreateRoutePage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const router = useRouter();
+function CreateRoutePageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const mapRef = useRef<any>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+  const [locationRequested, setLocationRequested] = useState(false);
+  
+  // Get route type from URL
+  const typeParam = searchParams.get('type');
+  const defaultType = typeParam ? parseInt(typeParam) : 1;
 
-  // Get route type from URL parameter
-  const routeTypeFromUrl = searchParams.get('type');
-  const defaultType = routeTypeFromUrl ? parseInt(routeTypeFromUrl, 10) : 1; // Default to Trip (1)
+  // Mapbox token from environment
+  const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
   // Map state
   const [viewState, setViewState] = useState({
-    longitude: 33.3823,
+    longitude: 33.3823, // Default to KKTC
     latitude: 35.1856,
-    zoom: 9,
+    zoom: 10,
   });
 
-  // Route drawing state
-  const [routeMode, setRouteMode] = useState<'none' | 'drawing'>('drawing');
-  const [waypoints, setWaypoints] = useState<Array<{ lat: number; lng: number; id: string }>>([]);
+  // Sidebar state
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Stops state
+  const [stops, setStops] = useState<Stop[]>([]);
   const [currentRouteGeoJSON, setCurrentRouteGeoJSON] = useState<any>(null);
-  const [currentRouteInfo, setCurrentRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
+  const [currentRouteInfo, setCurrentRouteInfo] = useState<RouteInfo | null>(null);
+
+  // User location state
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    type: defaultType, // Use type from URL or default to Trip
-    difficulty: 1, // Easy
+    type: defaultType,
+    difficulty: 1,
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Client-side mount check
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Auth check
   useEffect(() => {
@@ -71,12 +101,198 @@ export default function CreateRoutePage() {
     }
   }, [isAuthenticated, authLoading, router]);
 
-  // Get route from Mapbox Directions API
-  const getRoute = async (points: Array<{ lng: number; lat: number }>) => {
-    if (!mapboxToken || points.length < 2) return;
+  // Get user location on component mount
+  useEffect(() => {
+    if (!isMounted || locationRequested) return;
 
-    const coordinates = points.map((p) => `${p.lng},${p.lat}`).join(';');
-    const url = `https://api.mapbox.com/directions/v5/mapbox/walking/${coordinates}?steps=true&geometries=geojson&access_token=${mapboxToken}`;
+    if ('geolocation' in navigator) {
+      setLocationRequested(true);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const { latitude, longitude } = position.coords;
+          setUserLocation({ latitude, longitude });
+          setViewState({
+            longitude,
+            latitude,
+            zoom: 12,
+          });
+        },
+        (error) => {
+          console.warn('Error getting user location:', error.message);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0,
+        }
+      );
+    }
+  }, [isMounted, locationRequested]);
+
+  // Helper function to calculate distance between two coordinates (Haversine formula)
+  const getDistance = useCallback((lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371; // Radius of the Earth in km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c; // Distance in km
+  }, []);
+
+  // Handle search input change with debounce
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      setError('');
+      
+      try {
+        const params = new URLSearchParams({
+          query: searchQuery,
+        });
+        
+        if (userLocation) {
+          params.append('latitude', userLocation.latitude.toString());
+          params.append('longitude', userLocation.longitude.toString());
+          params.append('radius', '50000');
+        }
+        
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007';
+        const url = `${backendUrl}/api/config/search-places?${params.toString()}`;
+        
+        const response = await fetch(url);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`HTTP ${response.status}: ${errorText}`);
+        }
+        
+        const data = await response.json();
+        
+        if (data.status === 'REQUEST_DENIED' || data.status === 'ZERO_RESULTS') {
+          setError(data.error_message || 'No results found');
+          setSearchResults([]);
+          return;
+        }
+        
+        if (data.error_message) {
+          setError(data.error_message);
+          setSearchResults([]);
+          return;
+        }
+        
+        if (data.results && Array.isArray(data.results) && data.results.length > 0) {
+          const transformedResults = data.results.map((place: any) => ({
+            place_id: place.place_id,
+            id: place.place_id,
+            text: place.name,
+            place_name: place.formatted_address || place.name,
+            center: [place.geometry.location.lng, place.geometry.location.lat],
+            properties: {
+              category: place.types?.[0] || 'establishment',
+              rating: place.rating,
+              user_ratings_total: place.user_ratings_total,
+            },
+            googlePlace: {
+              name: place.name,
+              address: place.formatted_address,
+              rating: place.rating,
+              types: place.types || [],
+              placeId: place.place_id,
+            }
+          }));
+          
+          let sortedResults = transformedResults;
+          if (userLocation) {
+            sortedResults = transformedResults.sort((a: any, b: any) => {
+              const distanceA = getDistance(
+                userLocation.latitude,
+                userLocation.longitude,
+                a.center[1],
+                a.center[0]
+              );
+              const distanceB = getDistance(
+                userLocation.latitude,
+                userLocation.longitude,
+                b.center[1],
+                b.center[0]
+              );
+              return distanceA - distanceB;
+            });
+          }
+          
+          setSearchResults(sortedResults.slice(0, 10));
+          setError('');
+        } else {
+          setSearchResults([]);
+          setError('No results found');
+        }
+      } catch (error: any) {
+        console.error('Search error:', error);
+        setError(error?.message || 'An error occurred while searching. Please try again.');
+        setSearchResults([]);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, userLocation, getDistance]);
+
+  // Add place as stop
+  const addPlaceAsStop = useCallback((feature: any) => {
+    const placeName = feature.text || feature.googlePlace?.name || feature.place_name || 'Unknown Place';
+    const address = feature.googlePlace?.address || feature.place_name || '';
+    const coordinates = feature.center || [0, 0];
+    
+    let category = 'Location';
+    if (feature.googlePlace?.types && feature.googlePlace.types.length > 0) {
+      const relevantTypes = feature.googlePlace.types.filter((t: string) => 
+        !['establishment', 'point_of_interest', 'location'].includes(t)
+      );
+      category = relevantTypes[0] || feature.googlePlace.types[0] || 'Location';
+      category = category.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
+    }
+    
+    const newStop: Stop = {
+      id: feature.place_id || feature.id || Date.now().toString(),
+      name: placeName,
+      address: address,
+      latitude: coordinates[1],
+      longitude: coordinates[0],
+      category: category,
+    };
+
+    setStops((prev) => [...prev, newStop]);
+    setSearchQuery('');
+    setSearchResults([]);
+    setError('');
+  }, []);
+
+  // Calculate route when stops change
+  useEffect(() => {
+    if (stops.length >= 2 && mapboxToken) {
+      calculateRoute();
+    } else {
+      setCurrentRouteGeoJSON(null);
+      setCurrentRouteInfo(null);
+    }
+  }, [stops, mapboxToken]);
+
+  // Calculate route from stops using Mapbox Directions API
+  const calculateRoute = async () => {
+    if (!mapboxToken || stops.length < 2) return;
+
+    const coordinates = stops.map((stop) => `${stop.longitude},${stop.latitude}`).join(';');
+    const profile = 'driving';
+    const url = `https://api.mapbox.com/directions/v5/mapbox/${profile}/${coordinates}?steps=true&geometries=geojson&access_token=${mapboxToken}`;
 
     try {
       const response = await fetch(url);
@@ -96,40 +312,34 @@ export default function CreateRoutePage() {
         });
       }
     } catch (error) {
-      console.error('Error getting route:', error);
+      console.error('Error calculating route:', error);
+      setError('Failed to calculate route. Please try again.');
     }
   };
 
-  // Handle map click
-  const handleMapClick = (e: any) => {
-    if (routeMode !== 'drawing') return;
-
-    const coords = { lat: e.lngLat.lat, lng: e.lngLat.lng, id: Date.now().toString() };
-    const newWaypoints = [...waypoints, coords];
-    setWaypoints(newWaypoints);
-
-    if (newWaypoints.length >= 2) {
-      getRoute(newWaypoints.map((wp) => ({ lng: wp.lng, lat: wp.lat })));
-    }
+  // Remove stop
+  const removeStop = (stopId: string) => {
+    setStops((prev) => prev.filter((stop) => stop.id !== stopId));
   };
 
-  // Remove last waypoint
-  const removeLastWaypoint = () => {
-    if (waypoints.length > 0) {
-      const newWaypoints = waypoints.slice(0, -1);
-      setWaypoints(newWaypoints);
-      if (newWaypoints.length >= 2) {
-        getRoute(newWaypoints.map((wp) => ({ lng: wp.lng, lat: wp.lat })));
-      } else {
-        setCurrentRouteGeoJSON(null);
-        setCurrentRouteInfo(null);
-      }
-    }
+  // Move stop up/down in order
+  const moveStop = (stopId: string, direction: 'up' | 'down') => {
+    setStops((prev) => {
+      const index = prev.findIndex((s) => s.id === stopId);
+      if (index === -1) return prev;
+      
+      const newIndex = direction === 'up' ? index - 1 : index + 1;
+      if (newIndex < 0 || newIndex >= prev.length) return prev;
+
+      const newStops = [...prev];
+      [newStops[index], newStops[newIndex]] = [newStops[newIndex], newStops[index]];
+      return newStops;
+    });
   };
 
-  // Clear route
-  const clearRoute = () => {
-    setWaypoints([]);
+  // Clear all stops
+  const clearStops = () => {
+    setStops([]);
     setCurrentRouteGeoJSON(null);
     setCurrentRouteInfo(null);
   };
@@ -144,8 +354,13 @@ export default function CreateRoutePage() {
       return;
     }
 
-    if (!currentRouteGeoJSON || waypoints.length < 2) {
-      setError('Please draw a route on the map by clicking on at least 2 points.');
+    if (stops.length < 2) {
+      setError('Please add at least 2 stops to create a route.');
+      return;
+    }
+
+    if (!currentRouteGeoJSON) {
+      setError('Failed to calculate route. Please try again.');
       return;
     }
 
@@ -159,10 +374,21 @@ export default function CreateRoutePage() {
         })
       );
 
+      // Convert stops to StopDto format
+      const stopsDto: StopDto[] = stops.map((stop) => ({
+        id: stop.id,
+        name: stop.name,
+        address: stop.address,
+        latitude: stop.latitude,
+        longitude: stop.longitude,
+        category: stop.category || null,
+      }));
+
       const request: CreateTravelPlanRequest = {
         ...formData,
         totalDistanceInMeters: currentRouteInfo?.distance || null,
         routePath: coordinates,
+        stops: stopsDto,
       };
 
       await travelPlansApi.create(request);
@@ -174,7 +400,7 @@ export default function CreateRoutePage() {
     }
   };
 
-  if (authLoading) {
+  if (authLoading || !isMounted) {
     return (
       <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
         <div className="text-center">
@@ -207,211 +433,297 @@ export default function CreateRoutePage() {
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <main className="flex-1 lg:ml-64 transition-all duration-300 flex">
-          {/* Left Sidebar - Route Details Form */}
-          <div className="w-80 bg-white border-r border-[#1C4633]/20 p-6 overflow-y-auto">
-            <h2 className="text-2xl font-bold text-[#1C4633] mb-6">Create New Route</h2>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                {error}
-              </div>
-            )}
-
-            {/* Route Info */}
-            {currentRouteInfo && (
-              <div className="mb-6 p-4 bg-[#F4F4F2] rounded-lg border border-[#1C4633]/20">
-                <h3 className="font-semibold text-[#1C4633] mb-2">Route Information</h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Distance:</span>
-                    <span className="font-medium text-[#1C4633]">
-                      {(currentRouteInfo.distance / 1000).toFixed(2)} km
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Duration:</span>
-                    <span className="font-medium text-[#1C4633]">
-                      {Math.floor(currentRouteInfo.duration / 60)} min
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Waypoints:</span>
-                    <span className="font-medium text-[#1C4633]">{waypoints.length}</span>
-                  </div>
+        <main className="flex-1 lg:ml-64 transition-all duration-300 flex flex-col">
+          {/* Top Form Bar */}
+          <div className="bg-white border-b border-[#1C4633]/20 p-4 shadow-sm">
+            <div className="max-w-7xl mx-auto">
+              <h2 className="text-xl font-bold text-[#1C4633] mb-4">Create New Trip</h2>
+              
+              {error && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                  {error}
                 </div>
-              </div>
-            )}
+              )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Title */}
-              <div>
-                <label className="block text-sm font-medium text-[#1C4633] mb-2">
-                  Title *
-                </label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-4 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900"
-                  placeholder="Enter route title"
-                  required
-                />
-              </div>
+              <form onSubmit={handleSubmit} className="flex flex-wrap gap-4 items-end">
+                {/* Title */}
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
+                    Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900"
+                    placeholder="Enter trip title"
+                    required
+                  />
+                </div>
 
-              {/* Description */}
-              <div>
-                <label className="block text-sm font-medium text-[#1C4633] mb-2">
-                  Description
-                </label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-4 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 resize-none"
-                  rows={4}
-                  placeholder="Describe your route..."
-                />
-              </div>
+                {/* Description */}
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900"
+                    placeholder="Describe your trip..."
+                  />
+                </div>
 
-              {/* Route Type */}
-              <div>
-                <label className="block text-sm font-medium text-[#1C4633] mb-2">
-                  Route Type
-                </label>
-                <select
-                  value={formData.type}
-                  onChange={(e) => setFormData({ ...formData, type: parseInt(e.target.value) })}
-                  className="w-full px-4 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
-                >
-                  {routeTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Difficulty Level */}
-              <div>
-                <label className="block text-sm font-medium text-[#1C4633] mb-2">
-                  Difficulty Level
-                </label>
-                <select
-                  value={formData.difficulty}
-                  onChange={(e) => setFormData({ ...formData, difficulty: parseInt(e.target.value) })}
-                  className="w-full px-4 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
-                >
-                  {difficultyOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Route Drawing Controls */}
-              <div className="pt-4 border-t border-[#1C4633]/20">
-                <h3 className="font-semibold text-[#1C4633] mb-3">Route Drawing</h3>
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => setRouteMode(routeMode === 'drawing' ? 'none' : 'drawing')}
-                    className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
-                      routeMode === 'drawing'
-                        ? 'bg-[#1C4633] text-white'
-                        : 'bg-[#F4F4F2] text-[#1C4633] border border-[#1C4633]/30'
-                    }`}
+                {/* Route Type */}
+                <div className="min-w-[120px]">
+                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
+                    Type
+                  </label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) => setFormData({ ...formData, type: parseInt(e.target.value) })}
+                    className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
                   >
-                    {routeMode === 'drawing' ? '✓ Drawing Mode Active' : 'Start Drawing'}
-                  </button>
-                  {waypoints.length > 0 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={removeLastWaypoint}
-                        className="w-full px-4 py-2 bg-[#F4F4F2] text-[#1C4633] rounded-lg border border-[#1C4633]/30 hover:bg-[#1C4633]/10 transition-colors font-medium"
-                      >
-                        Remove Last Point
-                      </button>
-                      <button
-                        type="button"
-                        onClick={clearRoute}
-                        className="w-full px-4 py-2 bg-red-50 text-red-700 rounded-lg border border-red-200 hover:bg-red-100 transition-colors font-medium"
-                      >
-                        Clear Route
-                      </button>
-                    </>
-                  )}
+                    {routeTypeOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <p className="text-xs text-gray-500 mt-2">
-                  Click on the map to add waypoints. At least 2 points are required.
-                </p>
-              </div>
 
-              {/* Submit Button */}
-              <div className="pt-4 border-t border-[#1C4633]/20">
+                {/* Difficulty */}
+                <div className="min-w-[120px]">
+                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
+                    Difficulty
+                  </label>
+                  <select
+                    value={formData.difficulty}
+                    onChange={(e) => setFormData({ ...formData, difficulty: parseInt(e.target.value) })}
+                    className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
+                  >
+                    {difficultyOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Route Info Display */}
+                {currentRouteInfo && (
+                  <div className="flex items-center gap-4 text-sm">
+                    <div>
+                      <span className="text-gray-600">Distance: </span>
+                      <span className="font-medium text-[#1C4633]">
+                        {(currentRouteInfo.distance / 1000).toFixed(2)} km
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-600">Duration: </span>
+                      <span className="font-medium text-[#1C4633]">
+                        {Math.floor(currentRouteInfo.duration / 60)} min
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-600">Stops: </span>
+                      <span className="font-medium text-[#1C4633]">{stops.length}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Submit Button */}
                 <button
                   type="submit"
-                  disabled={isSubmitting || waypoints.length < 2}
-                  className="w-full px-4 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+                  disabled={isSubmitting || stops.length < 2}
+                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save Route'}
+                  {isSubmitting ? 'Saving...' : 'Save Trip'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => router.push('/')}
-                  className="w-full mt-2 px-4 py-2 border border-[#1C4633]/30 text-[#1C4633] rounded-lg hover:bg-[#F4F4F2] transition-colors font-medium"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
 
-          {/* Map Area */}
-          <div className="flex-1 relative">
-            <Map
-              {...viewState}
-              onMove={(evt) => setViewState(evt.viewState)}
-              mapboxAccessToken={mapboxToken}
-              style={{ width: '100%', height: '100%' }}
-              mapStyle="mapbox://styles/mapbox/outdoors-v12"
-              onClick={handleMapClick}
-              cursor={routeMode === 'drawing' ? 'crosshair' : 'default'}
-            >
-              {/* Waypoint Markers */}
-              {waypoints.map((wp) => (
-                <Marker key={wp.id} longitude={wp.lng} latitude={wp.lat}>
-                  <div className="w-6 h-6 bg-[#DA922B] rounded-full border-2 border-white shadow-lg flex items-center justify-center">
-                    <div className="w-3 h-3 bg-white rounded-full"></div>
-                  </div>
-                </Marker>
-              ))}
+          {/* Map and Stops Panel */}
+          <div className="flex flex-1 overflow-hidden">
+            {/* Map Area */}
+            <div className="flex-1 relative">
+              <Map
+                ref={mapRef}
+                {...viewState}
+                onMove={(evt: any) => setViewState(evt.viewState)}
+                mapboxAccessToken={mapboxToken}
+                style={{ width: '100%', height: '100%' }}
+                mapStyle="mapbox://styles/mapbox/streets-v12"
+              >
+                {/* User Location Marker */}
+                {userLocation && (
+                  <Marker longitude={userLocation.longitude} latitude={userLocation.latitude}>
+                    <div className="relative">
+                      <div className="w-6 h-6 bg-blue-600 rounded-full border-2 border-white shadow-lg"></div>
+                      <div className="absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-blue-600"></div>
+                      <div className="absolute top-0 left-0 w-6 h-6 bg-blue-600 rounded-full animate-ping opacity-75"></div>
+                    </div>
+                  </Marker>
+                )}
 
-              {/* Route Line */}
-              {currentRouteGeoJSON && (
-                <Source id="route" type="geojson" data={currentRouteGeoJSON}>
-                  <Layer
-                    id="route-line"
-                    type="line"
-                    paint={{
-                      'line-color': difficultyColors[formData.difficulty] || '#1C4633',
-                      'line-width': 4,
-                      'line-opacity': 0.8,
-                    }}
+                {/* Stop Markers */}
+                {stops.map((stop, index) => (
+                  <Marker key={stop.id} longitude={stop.longitude} latitude={stop.latitude}>
+                    <div className="relative">
+                      <div className="w-8 h-8 bg-[#DA922B] rounded-full border-2 border-white shadow-lg flex items-center justify-center font-bold text-white text-sm">
+                        {index + 1}
+                      </div>
+                      <div className="absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#DA922B]"></div>
+                    </div>
+                  </Marker>
+                ))}
+
+                {/* Route Line */}
+                {currentRouteGeoJSON && (
+                  <Source id="route" type="geojson" data={currentRouteGeoJSON}>
+                    <Layer
+                      id="route-line"
+                      type="line"
+                      paint={{
+                        'line-color': difficultyColors[formData.difficulty] || '#1C4633',
+                        'line-width': 4,
+                        'line-opacity': 0.8,
+                      }}
+                    />
+                  </Source>
+                )}
+              </Map>
+
+              {/* Search Box */}
+              <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 w-full max-w-2xl px-4">
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search for cafes, restaurants, historic places..."
+                    className="w-full px-4 py-3 pr-10 bg-white/95 backdrop-blur-sm border border-[#1C4633]/30 rounded-lg shadow-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/40 focus:border-[#1C4633] text-gray-900 placeholder-gray-500 transition-all"
                   />
-                </Source>
-              )}
-            </Map>
-
-            {/* Map Instructions */}
-            {routeMode === 'drawing' && waypoints.length === 0 && (
-              <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-white px-4 py-2 rounded-lg shadow-lg border border-[#1C4633]/20 z-10">
-                <p className="text-sm text-[#1C4633] font-medium">
-                  Click on the map to start drawing your route
-                </p>
+                  {isSearching && (
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#1C4633]"></div>
+                    </div>
+                  )}
+                  
+                  {/* Search Results Dropdown */}
+                  {searchResults.length > 0 && (
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg shadow-xl border border-[#1C4633]/20 max-h-96 overflow-y-auto z-50">
+                      {searchResults.map((feature, index) => {
+                        const placeName = feature.text || feature.googlePlace?.name || feature.place_name || 'Unknown Place';
+                        const address = feature.googlePlace?.address || feature.place_name || '';
+                        const rating = feature.googlePlace?.rating || feature.properties?.rating;
+                        const category = feature.properties?.category || (feature.googlePlace?.types?.[0] ? feature.googlePlace.types[0].replace(/_/g, ' ') : '');
+                        
+                        return (
+                          <button
+                            key={feature.place_id || feature.id || index}
+                            type="button"
+                            onClick={() => addPlaceAsStop(feature)}
+                            className="w-full px-4 py-3 text-left hover:bg-[#F4F4F2] transition-colors border-b border-gray-100 last:border-b-0"
+                          >
+                            <div className="flex items-start justify-between">
+                              <div className="flex-1">
+                                <div className="font-medium text-[#1C4633]">{placeName}</div>
+                                {address && <div className="text-sm text-gray-600 mt-1">{address}</div>}
+                                {category && (
+                                  <div className="text-xs text-gray-500 mt-1 capitalize">
+                                    {category}
+                                  </div>
+                                )}
+                              </div>
+                              {rating && (
+                                <div className="flex items-center ml-2 text-sm text-[#DA922B]">
+                                  <span>★</span>
+                                  <span className="ml-1">{rating.toFixed(1)}</span>
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
+
+            {/* Right Panel - Stops List */}
+            <div className="w-96 bg-white border-l border-[#1C4633]/20 p-4 overflow-y-auto">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-[#1C4633]">Trip Stops ({stops.length})</h3>
+                {stops.length > 0 && (
+                  <button
+                    onClick={clearStops}
+                    className="text-sm text-red-600 hover:text-red-700 font-medium"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+
+              {stops.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <p className="mb-2">No stops added yet</p>
+                  <p className="text-sm">Search for places using the search box above to add stops</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {stops.map((stop, index) => (
+                    <div
+                      key={stop.id}
+                      className="p-3 bg-[#F4F4F2] rounded-lg border border-[#1C4633]/20"
+                    >
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 bg-[#DA922B] rounded-full flex items-center justify-center text-white text-xs font-bold">
+                            {index + 1}
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-[#1C4633] text-sm">{stop.name}</h4>
+                            {stop.category && (
+                              <p className="text-xs text-gray-500">{stop.category}</p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => removeStop(stop.id)}
+                          className="text-red-600 hover:text-red-700 text-sm"
+                          title="Remove stop"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <p className="text-xs text-gray-600 mb-2">{stop.address}</p>
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => moveStop(stop.id, 'up')}
+                          disabled={index === 0}
+                          className="flex-1 px-2 py-1 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="Move up"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          onClick={() => moveStop(stop.id, 'down')}
+                          disabled={index === stops.length - 1}
+                          className="flex-1 px-2 py-1 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="Move down"
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </main>
       </div>
@@ -419,3 +731,17 @@ export default function CreateRoutePage() {
   );
 }
 
+export default function CreateRoutePage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    }>
+      <CreateRoutePageContent />
+    </Suspense>
+  );
+}

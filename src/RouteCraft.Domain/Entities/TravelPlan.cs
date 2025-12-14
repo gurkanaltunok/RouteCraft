@@ -17,6 +17,7 @@ public class TravelPlan
     public int TotalRatings { get; set; } = 0;
     public string CreatorId { get; set; } = string.Empty;
     public bool IsDeleted { get; set; } = false;
+    public string? StopsJson { get; set; }
 
     // Navigation Properties
     public AppUser Creator { get; set; } = null!;

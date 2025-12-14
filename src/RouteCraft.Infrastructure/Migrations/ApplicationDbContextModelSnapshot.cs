@@ -620,6 +620,9 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Property<LineString>("RoutePath")
                         .HasColumnType("geography");
 
+                    b.Property<string>("StopsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

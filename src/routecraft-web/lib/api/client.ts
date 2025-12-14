@@ -121,7 +121,7 @@ class ApiClient {
               // Redirect to login page if we're in the browser
               if (typeof window !== 'undefined') {
                 window.location.href = '/login';
-                return; // Prevent further execution
+                return undefined as any; // Prevent further execution
               }
             } else {
               console.warn('401 received but keeping token - might be endpoint-specific issue'); // Debug
@@ -135,7 +135,7 @@ class ApiClient {
           console.warn('401 received but no token was sent - redirecting to login'); // Debug
           if (typeof window !== 'undefined') {
             window.location.href = '/login';
-            return; // Prevent further execution
+            return undefined as any; // Prevent further execution
           }
         }
         

@@ -108,6 +108,9 @@ builder.Services.AddScoped<ITravelPlanService, TravelPlanService>();
 // Infrastructure Services - Email Service (not in DependencyInjection.cs)
 builder.Services.AddScoped<RouteCraft.Application.Common.Interfaces.IEmailService, RouteCraft.Infrastructure.Services.EmailService>();
 
+// Add HttpClient for external API calls
+builder.Services.AddHttpClient();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
