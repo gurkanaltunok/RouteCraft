@@ -199,6 +199,8 @@ public class FollowController : ControllerBase
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20)
     {
+        _logger.LogInformation("SearchUsers endpoint called with query: {Query}, skip: {Skip}, take: {Take}", q, skip, take);
+        
         var query = new SearchUsersQuery 
         { 
             SearchTerm = q ?? "",
@@ -209,12 +211,13 @@ public class FollowController : ControllerBase
         try
         {
             var result = await _mediator.Send(query);
+            _logger.LogInformation("SearchUsers returned {Count} results", result.Count);
             return Ok(result);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error searching users");
-            return StatusCode(500, new { message = "An error occurred." });
+            _logger.LogError(ex, "Error searching users: {Message}", ex.Message);
+            return StatusCode(500, new { message = "An error occurred.", error = ex.Message });
         }
     }
 }

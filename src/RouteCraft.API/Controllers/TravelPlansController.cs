@@ -8,25 +8,27 @@ using RouteCraft.Application.Features.TravelPlan.Queries;
 using RouteCraft.API.Services;
 using RouteCraft.Domain.Entities;
 using System.Security.Claims;
+using Microsoft.Extensions.Hosting;
 
 namespace RouteCraft.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class TravelPlansController : ControllerBase
 {
     private readonly ITravelPlanService _travelPlanService;
     private readonly IMediator _mediator;
     private readonly ILogger<TravelPlansController> _logger;
     private readonly UserManager<AppUser> _userManager;
+    private readonly IWebHostEnvironment _environment;
 
-    public TravelPlansController(ITravelPlanService travelPlanService, IMediator mediator, ILogger<TravelPlansController> logger, UserManager<AppUser> userManager)
+    public TravelPlansController(ITravelPlanService travelPlanService, IMediator mediator, ILogger<TravelPlansController> logger, UserManager<AppUser> userManager, IWebHostEnvironment environment)
     {
         _travelPlanService = travelPlanService;
         _mediator = mediator;
         _logger = logger;
         _userManager = userManager;
+        _environment = environment;
     }
 
     [HttpGet]
@@ -84,8 +86,23 @@ public class TravelPlansController : ControllerBase
     {
         try
         {
+            // Validate request
+            if (request == null)
+            {
+                _logger.LogWarning("Create travel plan request is null");
+                return BadRequest(new { message = "Request body is required." });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Title))
+            {
+                _logger.LogWarning("Create travel plan request missing title");
+                return BadRequest(new { message = "Title is required." });
+            }
+
             // Log authentication state
             _logger.LogInformation("=== CREATE TRAVEL PLAN REQUEST ===");
+            _logger.LogInformation("Request Title: {Title}, Type: {Type}, Difficulty: {Difficulty}", 
+                request.Title, request.Type, request.Difficulty);
             _logger.LogInformation("User authenticated: {IsAuthenticated}", User.Identity?.IsAuthenticated ?? false);
             _logger.LogInformation("Identity name: {IdentityName}", User.Identity?.Name ?? "null");
             _logger.LogInformation("Authentication type: {AuthType}", User.Identity?.AuthenticationType ?? "null");
@@ -117,8 +134,25 @@ public class TravelPlansController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan oluşturulurken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "Travel plan oluşturulurken hata oluştu: {Message}", ex.Message);
+            _logger.LogError(ex, "Stack trace: {StackTrace}", ex.StackTrace);
+            
+            var errorResponse = new { 
+                message = "Rota kaydedilirken bir hata oluştu.", 
+                error = ex.Message
+            };
+            
+            if (_environment.IsDevelopment())
+            {
+                return StatusCode(500, new { 
+                    message = errorResponse.message, 
+                    error = errorResponse.error,
+                    details = ex.ToString(),
+                    innerException = ex.InnerException?.Message
+                });
+            }
+            
+            return StatusCode(500, errorResponse);
         }
     }
 

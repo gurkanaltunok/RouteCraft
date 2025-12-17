@@ -5,10 +5,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { followApi, UserProfileSummaryDto } from '@/lib/api/follow';
 import { useAuth } from '@/contexts/AuthContext';
+import Header from '@/app/components/Header';
+import Sidebar from '@/app/components/Sidebar';
 
 export default function DiscoverPage() {
   const router = useRouter();
-  const { user: currentUser, isAuthenticated } = useAuth();
+  const { user: currentUser, isAuthenticated, isLoading: authLoading } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [users, setUsers] = useState<UserProfileSummaryDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -60,14 +63,62 @@ export default function DiscoverPage() {
     router.push(`/profile/${userId}`);
   };
 
-  return (
-    <div className="min-h-screen bg-[#F4F4F2] py-8 px-4">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-[#1C4633] mb-2">Discover Users</h1>
-          <p className="text-gray-600">Find and follow other users</p>
+  const handleSearch = (query: string) => {
+    setSearchTerm(query);
+  };
+
+  const handleBack = () => {
+    router.back();
+  };
+
+  // Loading state
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <Header onSearch={handleSearch} />
+
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+        <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {/* Header with Back Button */}
+            <div className="mb-8">
+              <div className="flex items-center gap-4 mb-4">
+                <button
+                  onClick={handleBack}
+                  className="flex items-center gap-2 px-4 py-2 text-[#1C4633] hover:bg-[#1C4633]/10 rounded-lg transition-colors"
+                  aria-label="Go back"
+                >
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M15 19l-7-7 7-7"
+                    />
+                  </svg>
+                  <span className="font-medium">Back</span>
+                </button>
+              </div>
+              <h1 className="text-3xl font-bold text-[#1C4633] mb-2">Discover Users</h1>
+              <p className="text-gray-600">Find and follow other users</p>
+            </div>
 
         {/* Search Bar */}
         <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-4 mb-6">
@@ -76,7 +127,7 @@ export default function DiscoverPage() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Kullanıcı adı veya email ile ara..."
+              placeholder="Search by username or email..."
               className="w-full px-4 py-3 pl-12 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 placeholder-gray-400"
             />
             <svg
@@ -99,16 +150,16 @@ export default function DiscoverPage() {
         {isLoading ? (
           <div className="text-center py-12">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
-            <p className="mt-4 text-gray-600">Aranıyor...</p>
+            <p className="mt-4 text-gray-600">Searching...</p>
           </div>
         ) : searchTerm.trim().length >= 2 && users.length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8 text-center">
-            <p className="text-gray-600">Kullanıcı bulunamadı</p>
-            <p className="text-sm text-gray-500 mt-2">Farklı bir arama terimi deneyin</p>
+            <p className="text-gray-600">No users found</p>
+            <p className="text-sm text-gray-500 mt-2">Try a different search term</p>
           </div>
         ) : searchTerm.trim().length < 2 ? (
           <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8 text-center">
-            <p className="text-gray-600">Arama yapmak için en az 2 karakter girin</p>
+            <p className="text-gray-600">Enter at least 2 characters to search</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -152,6 +203,8 @@ export default function DiscoverPage() {
             ))}
           </div>
         )}
+          </div>
+        </main>
       </div>
     </div>
   );

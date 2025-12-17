@@ -95,5 +95,10 @@ export const chatApi = {
   getUserPrivateChats: async (): Promise<PrivateChatDto[]> => {
     return apiClient.get<PrivateChatDto[]>('/api/chat/private');
   },
+
+  // Get all group chats for current user
+  getUserGroupChats: async (): Promise<GroupChatDto[]> => {
+    return apiClient.get<GroupChatDto[]>('/api/chat/group');
+  },
 };
 

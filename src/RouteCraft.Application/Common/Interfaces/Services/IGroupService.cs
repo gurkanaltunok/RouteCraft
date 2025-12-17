@@ -10,6 +10,8 @@ public interface IGroupService
     Task<bool> JoinGroupAsync(string userId, int groupId, CancellationToken cancellationToken = default);
     Task<bool> LeaveGroupAsync(string userId, int groupId, CancellationToken cancellationToken = default);
     Task<IEnumerable<UserGroupDto>> GetGroupMembersAsync(int groupId, CancellationToken cancellationToken = default);
+    Task<bool> InviteUserToGroupAsync(string inviterUserId, string inviteeUserId, int groupId, CancellationToken cancellationToken = default);
+    Task<bool> AcceptGroupInvitationAsync(string userId, int notificationId, CancellationToken cancellationToken = default);
 }
 
 

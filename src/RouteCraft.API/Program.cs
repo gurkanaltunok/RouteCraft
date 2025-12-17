@@ -138,7 +138,10 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseCors("AllowFrontend");
 
-// Add logging middleware to see Authorization headers
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Add logging middleware to see Authorization headers (after auth to see results)
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api"))
@@ -151,13 +154,12 @@ app.Use(async (context, next) =>
         logger.LogInformation("Authorization: {AuthHeader}", 
             string.IsNullOrEmpty(authHeader) ? "MISSING" : authHeader.Substring(0, Math.Min(50, authHeader.Length)) + "...");
         
-        // After authentication, log the result
         await next();
         
         logger.LogInformation("Response Status: {StatusCode}", context.Response.StatusCode);
-        if (context.Response.StatusCode == 401)
+        if (context.Response.StatusCode == 401 || context.Response.StatusCode == 403)
         {
-            logger.LogWarning("401 Unauthorized response for: {Path}", context.Request.Path);
+            logger.LogWarning("{StatusCode} response for: {Path}", context.Response.StatusCode, context.Request.Path);
         }
     }
     else
@@ -166,16 +168,15 @@ app.Use(async (context, next) =>
     }
 });
 
-app.UseAuthentication();
-app.UseAuthorization();
-
 app.MapControllers();
 
-// Seed Admin User
+// Seed Admin User and Test Data
 using (var scope = app.Services.CreateScope())
 {
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await SeedData.SeedAdminUser(userManager);
+    await SeedData.SeedTestUsersAndGroup(userManager, dbContext);
 }
 
 app.Run();

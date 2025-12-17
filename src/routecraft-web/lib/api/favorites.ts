@@ -36,7 +36,9 @@ export const favoritesApi = {
 
   // Add a travel plan to favorites
   addFavorite: async (dto: CreateFavoriteDto): Promise<UserFavoriteTripDto> => {
-    return apiClient.post<UserFavoriteTripDto>('/api/favorites', dto);
+    return apiClient.post<UserFavoriteTripDto>('/api/favorites', {
+      travelPlanID: dto.travelPlanID
+    });
   },
 
   // Remove a travel plan from favorites

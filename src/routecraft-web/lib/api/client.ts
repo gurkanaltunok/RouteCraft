@@ -131,15 +131,22 @@ class ApiClient {
             console.warn('401 received but keeping token - cannot parse error response'); // Debug
           }
         } else if (!currentToken && !isAuthEndpoint) {
-          // No token and not an auth endpoint - redirect to login
-          console.warn('401 received but no token was sent - redirecting to login'); // Debug
-          if (typeof window !== 'undefined') {
-            window.location.href = '/login';
-            return undefined as any; // Prevent further execution
-          }
+          // No token and not an auth endpoint - don't redirect automatically for favorites
+          // Let the component handle the error message
+          console.warn('401 received but no token was sent'); // Debug
+          // Don't redirect - let the component show error message
         }
         
-        const error = new Error('Unauthorized');
+        // Get error message from response if available
+        let errorMessage = 'Unauthorized';
+        try {
+          const errorData = await response.clone().json();
+          errorMessage = errorData.message || errorData.error || 'Unauthorized';
+        } catch {
+          // If response is not JSON, use default message
+        }
+        
+        const error = new Error(errorMessage);
         (error as any).status = 401;
         throw error;
       }
@@ -152,20 +159,47 @@ class ApiClient {
       }
       
       let errorMessage = `HTTP error! status: ${response.status}`;
+      let errorData: any = null;
+      
       try {
-        const errorData = await response.json();
-        // Handle RegisterResponse with errors array
-        if (errorData.errors && Array.isArray(errorData.errors)) {
-          errorMessage = errorData.errors.join(', ');
-        } else if (errorData.message) {
-          errorMessage = errorData.message;
+        const responseText = await response.clone().text();
+        console.error('Error response text:', responseText);
+        
+        if (responseText) {
+          try {
+            errorData = JSON.parse(responseText);
+          } catch {
+            // If not JSON, use text as message
+            errorMessage = responseText;
+          }
         }
-      } catch {
+        
+        if (errorData) {
+          // Handle RegisterResponse with errors array
+          if (errorData.errors && Array.isArray(errorData.errors)) {
+            errorMessage = errorData.errors.join(', ');
+          } else if (errorData.message) {
+            errorMessage = errorData.message;
+          } else if (errorData.error) {
+            errorMessage = errorData.error;
+          }
+          
+          // Add details if available
+          if (errorData.details) {
+            errorMessage += `\n\nDetay: ${errorData.details}`;
+          } else if (errorData.innerException) {
+            errorMessage += `\n\nİç Hata: ${errorData.innerException}`;
+          }
+        }
+      } catch (parseError) {
+        console.error('Error parsing error response:', parseError);
         // If response is not JSON, use status text
         errorMessage = response.statusText || errorMessage;
       }
+      
       const error = new Error(errorMessage);
       (error as any).status = response.status;
+      (error as any).response = { data: errorData, status: response.status };
       throw error;
     }
 

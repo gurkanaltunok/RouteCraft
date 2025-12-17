@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs;
 using RouteCraft.Application.Features.Favorites.Commands;
@@ -10,6 +11,7 @@ namespace RouteCraft.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class FavoritesController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -25,7 +27,6 @@ public class FavoritesController : ControllerBase
     /// Get all favorites for the current user
     /// </summary>
     [HttpGet]
-    [Authorize]
     [ProducesResponseType(typeof(List<UserFavoriteTripDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<UserFavoriteTripDto>>> GetUserFavorites()
@@ -47,7 +48,6 @@ public class FavoritesController : ControllerBase
     /// Check if a travel plan is in user's favorites
     /// </summary>
     [HttpGet("{travelPlanId}/check")]
-    [Authorize]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<object>> IsFavorite(int travelPlanId)
@@ -74,7 +74,6 @@ public class FavoritesController : ControllerBase
     /// Add a travel plan to favorites
     /// </summary>
     [HttpPost]
-    [Authorize]
     [ProducesResponseType(typeof(UserFavoriteTripDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -106,7 +105,6 @@ public class FavoritesController : ControllerBase
     /// Remove a travel plan from favorites
     /// </summary>
     [HttpDelete("{travelPlanId}")]
-    [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

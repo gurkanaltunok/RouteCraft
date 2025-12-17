@@ -2,13 +2,16 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { notificationsApi, NotificationDto } from '@/lib/api/notifications';
+import { groupsApi } from '@/lib/api/groups';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
 export default function NotificationBell() {
   const { isAuthenticated } = useAuth();
   const { showToast } = useToast();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -104,6 +107,19 @@ export default function NotificationBell() {
     }
   };
 
+  const handleAcceptGroupInvitation = async (notificationId: number, groupId: string) => {
+    try {
+      await groupsApi.acceptInvitation(notificationId);
+      showToast('Successfully joined the group', 'success');
+      await handleMarkAsRead(notificationId);
+      router.push(`/groups/${groupId}`);
+      setIsOpen(false);
+    } catch (error: any) {
+      console.error('Error accepting group invitation:', error);
+      showToast(error.message || 'Error accepting invitation', 'error');
+    }
+  };
+
   const getNotificationLink = (notification: NotificationDto): string => {
     switch (notification.type) {
       case 1: // Follow
@@ -114,6 +130,8 @@ export default function NotificationBell() {
       case 4: // Rating
       case 5: // Favorite
         return '#'; // Navigate to related travel plan
+      case 6: // GroupInvitation
+        return `/groups/${notification.relatedEntityId}`;
       default:
         return '#';
     }
@@ -194,15 +212,8 @@ export default function NotificationBell() {
             ) : (
               <div className="divide-y divide-gray-100">
                 {notifications.map((notification) => (
-                  <Link
+                  <div
                     key={notification.notificationID}
-                    href={getNotificationLink(notification)}
-                    onClick={() => {
-                      if (!notification.isRead) {
-                        handleMarkAsRead(notification.notificationID);
-                      }
-                      setIsOpen(false);
-                    }}
                     className={`block p-4 hover:bg-gray-50 transition-colors ${
                       !notification.isRead ? 'bg-blue-50' : ''
                     }`}
@@ -217,9 +228,33 @@ export default function NotificationBell() {
                         <p className="font-semibold text-gray-900 text-sm">{notification.title}</p>
                         <p className="text-gray-600 text-sm mt-1">{notification.message}</p>
                         <p className="text-xs text-gray-400 mt-2">{formatTime(notification.createdAt)}</p>
+                        {notification.type === 6 && notification.relatedEntityId && (
+                          <div className="mt-3 flex gap-2">
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleAcceptGroupInvitation(notification.notificationID, notification.relatedEntityId!);
+                              }}
+                              className="px-4 py-1.5 bg-[#DA922B] text-white text-sm rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleMarkAsRead(notification.notificationID);
+                              }}
+                              className="px-4 py-1.5 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </Link>
+                  </div>
                 ))}
               </div>
             )}

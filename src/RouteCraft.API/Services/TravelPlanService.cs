@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using NetTopologySuite.Geometries;
 using RouteCraft.Application.Common.Interfaces.Services;
@@ -29,6 +30,8 @@ public class TravelPlanService : ITravelPlanService
     {
         var travelPlans = await _context.TravelPlans
             .Include(tp => tp.Creator)
+            .Where(tp => !tp.IsDeleted) // Only get non-deleted travel plans
+            .OrderByDescending(tp => tp.TravelPlanID) // Order by newest first
             .ToListAsync();
 
         return travelPlans.Select(tp => MapToDto(tp)).ToList();
@@ -38,7 +41,7 @@ public class TravelPlanService : ITravelPlanService
     {
         var query = _context.TravelPlans
             .Include(tp => tp.Creator)
-            .Where(tp => (int)tp.Type == routeType);
+            .Where(tp => (int)tp.Type == routeType && !tp.IsDeleted); // Only get non-deleted travel plans
 
         // Apply search filter if provided
         if (!string.IsNullOrWhiteSpace(searchQuery))
@@ -81,7 +84,7 @@ public class TravelPlanService : ITravelPlanService
     {
         var travelPlan = await _context.TravelPlans
             .Include(tp => tp.Creator)
-            .FirstOrDefaultAsync(tp => tp.TravelPlanID == id);
+            .FirstOrDefaultAsync(tp => tp.TravelPlanID == id && !tp.IsDeleted); // Only get non-deleted travel plans
 
         return travelPlan == null ? null : MapToDto(travelPlan);
     }
@@ -158,6 +161,14 @@ public class TravelPlanService : ITravelPlanService
             stopsJson = JsonSerializer.Serialize(request.Stops);
         }
 
+        // Validate creator exists (AppUser is in Users table via Identity)
+        var creatorExists = await _context.Set<AppUser>().AnyAsync(u => u.Id == creatorId);
+        if (!creatorExists)
+        {
+            _logger.LogError("Creator with ID {CreatorId} does not exist in database", creatorId);
+            throw new InvalidOperationException($"Creator with ID '{creatorId}' does not exist.");
+        }
+
         var travelPlan = new TravelPlan
         {
             Title = request.Title,
@@ -172,14 +183,49 @@ public class TravelPlanService : ITravelPlanService
             StopsJson = stopsJson
         };
 
-        _context.TravelPlans.Add(travelPlan);
-        await _context.SaveChangesAsync();
+        try
+        {
+            _context.TravelPlans.Add(travelPlan);
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("Travel plan saved successfully with ID: {TravelPlanId}", travelPlan.TravelPlanID);
+        }
+        catch (DbUpdateException dbEx)
+        {
+            _logger.LogError(dbEx, "Database error while saving travel plan. Inner exception: {InnerException}", dbEx.InnerException?.Message);
+            
+            // Check for specific database errors
+            if (dbEx.InnerException != null)
+            {
+                var innerMessage = dbEx.InnerException.Message;
+                if (innerMessage.Contains("FOREIGN KEY"))
+                {
+                    throw new InvalidOperationException("Creator ID is invalid or does not exist in the database.");
+                }
+                if (innerMessage.Contains("Cannot insert"))
+                {
+                    throw new InvalidOperationException($"Database constraint violation: {innerMessage}");
+                }
+            }
+            
+            throw new InvalidOperationException($"Failed to save travel plan to database: {dbEx.Message}", dbEx);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error while saving travel plan: {Message}", ex.Message);
+            throw;
+        }
 
         var created = await _context.TravelPlans
             .Include(tp => tp.Creator)
             .FirstOrDefaultAsync(tp => tp.TravelPlanID == travelPlan.TravelPlanID);
 
-        return MapToDto(created!);
+        if (created == null)
+        {
+            _logger.LogError("Travel plan was saved but could not be retrieved. ID: {TravelPlanId}", travelPlan.TravelPlanID);
+            throw new InvalidOperationException("Travel plan was saved but could not be retrieved.");
+        }
+
+        return MapToDto(created);
     }
 
     public async Task<TravelPlanDto?> UpdateAsync(int id, CreateTravelPlanRequest request, string userId)

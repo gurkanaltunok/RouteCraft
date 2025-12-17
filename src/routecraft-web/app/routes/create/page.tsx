@@ -579,9 +579,59 @@ function CreateRoutePageContent() {
       };
 
       await travelPlansApi.create(request);
-      router.push('/');
+      router.push('/routes');
     } catch (err: any) {
-      setError(err.message || 'Error saving route.');
+      console.error('=== ERROR CREATING TRAVEL PLAN ===');
+      console.error('Error object:', err);
+      console.error('Error message:', err.message);
+      console.error('Error status:', err.status);
+      console.error('Error response:', err.response);
+      console.error('Full error:', JSON.stringify(err, Object.getOwnPropertyNames(err), 2));
+      
+      let errorMessage = 'Rota kaydedilirken bir hata oluştu.';
+      
+      // Try to get detailed error from response
+      if (err.response?.data) {
+        console.error('Response data found:', err.response.data);
+        
+        if (err.response.data.message) {
+          errorMessage = err.response.data.message;
+        } else if (err.response.data.error) {
+          errorMessage = err.response.data.error;
+        } else if (typeof err.response.data === 'string') {
+          errorMessage = err.response.data;
+        }
+        
+        // Add details if available
+        if (err.response.data.details) {
+          const details = typeof err.response.data.details === 'string' 
+            ? err.response.data.details 
+            : JSON.stringify(err.response.data.details);
+          errorMessage += `\n\nDetay: ${details.substring(0, 200)}`;
+        } else if (err.response.data.innerException) {
+          errorMessage += `\n\nİç Hata: ${err.response.data.innerException}`;
+        }
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+      
+      // Network errors
+      if (err.message && err.message.includes('Failed to connect')) {
+        errorMessage = 'Backend sunucusuna bağlanılamadı. Lütfen backend\'in çalıştığından emin olun.';
+      }
+      
+      // HTTP status specific messages
+      if (err.status === 401) {
+        errorMessage = 'Oturum süreniz dolmuş. Lütfen tekrar giriş yapın.';
+      } else if (err.status === 403) {
+        errorMessage = 'Bu işlem için yetkiniz yok.';
+      } else if (err.status === 500) {
+        errorMessage = 'Sunucu hatası oluştu. Lütfen daha sonra tekrar deneyin.';
+      }
+      
+      console.error('Final error message to display:', errorMessage);
+      
+      setError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }

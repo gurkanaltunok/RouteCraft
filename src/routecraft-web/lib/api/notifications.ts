@@ -6,6 +6,7 @@ export enum NotificationType {
   Comment = 3,
   Rating = 4,
   Favorite = 5,
+  GroupInvitation = 6,
 }
 
 export interface NotificationDto {

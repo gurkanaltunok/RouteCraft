@@ -96,16 +96,16 @@ export default function ProfilePage() {
         await followApi.unfollowUser(userId);
         setIsFollowing(false);
         setProfile((prev) => prev ? { ...prev, isFollowing: false, followerCount: prev.followerCount - 1 } : null);
-        showToast('Takip edilenlerden çıkarıldı', 'info');
+        showToast('Unfollowed', 'info');
       } else {
         await followApi.followUser(userId);
         setIsFollowing(true);
         setProfile((prev) => prev ? { ...prev, isFollowing: true, followerCount: prev.followerCount + 1 } : null);
-        showToast('Takip ediliyor', 'success');
+        showToast('Following', 'success');
       }
     } catch (error) {
       console.error('Error toggling follow:', error);
-      showToast('İşlem sırasında bir hata oluştu', 'error');
+      showToast('An error occurred', 'error');
     } finally {
       setIsTogglingFollow(false);
     }
@@ -117,10 +117,10 @@ export default function ProfilePage() {
     try {
       const chat = await chatApi.getOrCreatePrivateChat(userId);
       // TODO: Open chat widget with this chat
-      showToast('Chat oluşturuldu! Chat widget\'ından mesaj gönderebilirsiniz.', 'success');
+      showToast('Chat created! You can send messages from the chat widget.', 'success');
     } catch (error) {
       console.error('Error starting chat:', error);
-      showToast('Chat oluşturulurken bir hata oluştu.', 'error');
+      showToast('An error occurred while creating chat.', 'error');
     }
   };
 
@@ -129,7 +129,7 @@ export default function ProfilePage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Yükleniyor...</p>
+          <p className="mt-4 text-gray-600">Loading...</p>
         </div>
       </div>
     );
@@ -139,12 +139,12 @@ export default function ProfilePage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-600">Kullanıcı bulunamadı</p>
+          <p className="text-gray-600">User not found</p>
           <button
             onClick={() => router.push('/')}
             className="mt-4 text-blue-600 hover:text-blue-700"
           >
-            Ana Sayfaya Dön
+            Back to Home
           </button>
         </div>
       </div>
@@ -165,7 +165,7 @@ export default function ProfilePage() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
-            Ana Sayfaya Dön
+            Back to Home
           </button>
 
           {/* Profile Header */}
@@ -182,6 +182,9 @@ export default function ProfilePage() {
 
             <div className="flex-1">
               <h1 className="text-3xl font-bold text-gray-900 mb-2">{profile.userName}</h1>
+              {profile.email && (
+                <p className="text-gray-600 mb-2">{profile.email}</p>
+              )}
               {profile.bio && (
                 <p className="text-gray-600 mb-4">{profile.bio}</p>
               )}
@@ -190,21 +193,21 @@ export default function ProfilePage() {
               <div className="flex gap-6 mb-4">
                 <div>
                   <span className="font-semibold text-gray-900">{profile.travelPlanCount}</span>
-                  <span className="text-gray-600 ml-1">Rota</span>
+                  <span className="text-gray-600 ml-1">Routes</span>
                 </div>
                 <button
                   onClick={() => setActiveTab('followers')}
                   className="hover:text-blue-600 transition-colors"
                 >
                   <span className="font-semibold text-gray-900">{profile.followerCount}</span>
-                  <span className="text-gray-600 ml-1">Takipçi</span>
+                  <span className="text-gray-600 ml-1">Followers</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('following')}
                   className="hover:text-blue-600 transition-colors"
                 >
                   <span className="font-semibold text-gray-900">{profile.followingCount}</span>
-                  <span className="text-gray-600 ml-1">Takip Edilen</span>
+                  <span className="text-gray-600 ml-1">Following</span>
                 </button>
               </div>
 
@@ -220,13 +223,13 @@ export default function ProfilePage() {
                         : 'bg-blue-600 text-white hover:bg-blue-700'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
-                    {isTogglingFollow ? 'Yükleniyor...' : isFollowing ? 'Takibi Bırak' : 'Takip Et'}
+                    {isTogglingFollow ? 'Loading...' : isFollowing ? 'Unfollow' : 'Follow'}
                   </button>
                   <button
                     onClick={handleStartChat}
                     className="px-6 py-2 rounded-lg font-medium bg-gray-100 text-gray-900 hover:bg-gray-200 transition-colors"
                   >
-                    Mesaj Gönder
+                    Send Message
                   </button>
                 </div>
               )}
@@ -247,7 +250,7 @@ export default function ProfilePage() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Rotalar
+            Routes
           </button>
           <button
             onClick={() => setActiveTab('followers')}
@@ -257,7 +260,7 @@ export default function ProfilePage() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Takipçiler
+            Followers
           </button>
           <button
             onClick={() => setActiveTab('following')}
@@ -267,7 +270,7 @@ export default function ProfilePage() {
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Takip Edilenler
+            Following
           </button>
         </div>
 
@@ -276,7 +279,7 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {travelPlans.length === 0 ? (
               <div className="col-span-full text-center py-12 text-gray-500">
-                <p>Henüz rota oluşturulmamış</p>
+                <p>No routes created yet</p>
               </div>
             ) : (
               travelPlans.map((plan) => (
@@ -301,7 +304,7 @@ export default function ProfilePage() {
           <div className="bg-white rounded-lg shadow-md">
             {followers.length === 0 ? (
               <div className="text-center py-12 text-gray-500">
-                <p>Henüz takipçi yok</p>
+                <p>No followers yet</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-200">
@@ -334,7 +337,7 @@ export default function ProfilePage() {
           <div className="bg-white rounded-lg shadow-md">
             {following.length === 0 ? (
               <div className="text-center py-12 text-gray-500">
-                <p>Henüz kimseyi takip etmiyor</p>
+                <p>Not following anyone yet</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-200">

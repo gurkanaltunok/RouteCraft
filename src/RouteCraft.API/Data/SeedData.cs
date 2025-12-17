@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using RouteCraft.Domain.Entities;
+using RouteCraft.Infrastructure.Persistence;
 
 namespace RouteCraft.API.Data;
 
@@ -64,6 +66,490 @@ public static class SeedData
             {
                 Console.WriteLine("Anonymous kullanıcısı oluşturuldu!");
             }
+        }
+    }
+
+    public static async Task SeedTestUsersAndGroup(
+        UserManager<AppUser> userManager,
+        ApplicationDbContext context)
+    {
+        // 3 test kullanıcısı oluştur
+        var users = new[]
+        {
+            new { UserName = "alicanaltun", Email = "alicanaltun@routecraft.com", Password = "Alican123!" },
+            new { UserName = "özgürevecen", Email = "ozgurevecen@routecraft.com", Password = "Özgür123!" },
+            new { UserName = "gürkanaltunok", Email = "gurkanaltunok@routecraft.com", Password = "Gürkan123!" }
+        };
+
+        var createdUsers = new List<AppUser>();
+
+        foreach (var userData in users)
+        {
+            var existingUser = await userManager.FindByEmailAsync(userData.Email);
+            if (existingUser == null)
+            {
+                var user = new AppUser
+                {
+                    UserName = userData.UserName,
+                    Email = userData.Email,
+                    EmailConfirmed = true,
+                    IsActive = true
+                };
+
+                var result = await userManager.CreateAsync(user, userData.Password);
+                if (result.Succeeded)
+                {
+                    Console.WriteLine($"Kullanıcı oluşturuldu: {userData.UserName}");
+                    createdUsers.Add(user);
+                }
+                else
+                {
+                    Console.WriteLine($"Kullanıcı oluşturulamadı: {userData.UserName}");
+                    foreach (var error in result.Errors)
+                    {
+                        Console.WriteLine($"- {error.Description}");
+                    }
+                }
+            }
+            else
+            {
+                Console.WriteLine($"Kullanıcı zaten mevcut: {userData.UserName}");
+                createdUsers.Add(existingUser);
+            }
+        }
+
+        // ActivityType kontrolü ve oluşturma
+        var activityType = await context.ActivityTypes.FirstOrDefaultAsync();
+        if (activityType == null)
+        {
+            activityType = new ActivityType
+            {
+                Name = "Hiking",
+                Description = "Hiking activities"
+            };
+            context.ActivityTypes.Add(activityType);
+            await context.SaveChangesAsync();
+        }
+
+        // Create group
+        var existingGroup = await context.Groups
+            .FirstOrDefaultAsync(g => g.Name == "cilgindagcilar");
+
+        if (existingGroup == null)
+        {
+            var group = new Group
+            {
+                Name = "cilgindagcilar",
+                Description = "Crazy mountaineers group",
+                ActivityTypeID = activityType.ActivityTypeID,
+                IsDeleted = false
+            };
+
+            context.Groups.Add(group);
+            await context.SaveChangesAsync();
+
+            Console.WriteLine($"Group created: {group.Name} (ID: {group.GroupID})");
+
+            // Add users to group (first user is admin)
+            for (int i = 0; i < createdUsers.Count; i++)
+            {
+                var user = createdUsers[i];
+                var existingUserGroup = await context.UserGroups
+                    .FirstOrDefaultAsync(ug => ug.UserID == user.Id && ug.GroupID == group.GroupID);
+
+                if (existingUserGroup == null)
+                {
+                    var userGroup = new UserGroup
+                    {
+                        UserID = user.Id,
+                        GroupID = group.GroupID
+                    };
+                    context.UserGroups.Add(userGroup);
+                    var role = i == 0 ? " (Admin)" : "";
+                    Console.WriteLine($"User added to group: {user.UserName} (ID: {user.Id}){role}");
+                }
+            }
+
+            await context.SaveChangesAsync();
+            Console.WriteLine($"Successfully created test users and group! Group has {createdUsers.Count} members.");
+
+            // Create follow relationships: alicanaltun follows özgürevecen and gürkanaltunok, they follow back
+            if (createdUsers.Count >= 3)
+            {
+                var alican = createdUsers[0]; // alicanaltun
+                var ozgur = createdUsers[1];  // özgürevecen
+                var gurkan = createdUsers[2]; // gürkanaltunok
+
+                // alicanaltun follows özgürevecen
+                var follow1 = await context.UserFollows
+                    .FirstOrDefaultAsync(uf => uf.FollowerId == alican.Id && uf.FollowingId == ozgur.Id);
+                if (follow1 == null)
+                {
+                    context.UserFollows.Add(new UserFollow
+                    {
+                        FollowerId = alican.Id,
+                        FollowingId = ozgur.Id,
+                        FollowedAt = DateTime.UtcNow
+                    });
+                    Console.WriteLine($"Follow relationship created: {alican.UserName} -> {ozgur.UserName}");
+                }
+
+                // alicanaltun follows gürkanaltunok
+                var follow2 = await context.UserFollows
+                    .FirstOrDefaultAsync(uf => uf.FollowerId == alican.Id && uf.FollowingId == gurkan.Id);
+                if (follow2 == null)
+                {
+                    context.UserFollows.Add(new UserFollow
+                    {
+                        FollowerId = alican.Id,
+                        FollowingId = gurkan.Id,
+                        FollowedAt = DateTime.UtcNow
+                    });
+                    Console.WriteLine($"Follow relationship created: {alican.UserName} -> {gurkan.UserName}");
+                }
+
+                // özgürevecen follows alicanaltun (back)
+                var follow3 = await context.UserFollows
+                    .FirstOrDefaultAsync(uf => uf.FollowerId == ozgur.Id && uf.FollowingId == alican.Id);
+                if (follow3 == null)
+                {
+                    context.UserFollows.Add(new UserFollow
+                    {
+                        FollowerId = ozgur.Id,
+                        FollowingId = alican.Id,
+                        FollowedAt = DateTime.UtcNow
+                    });
+                    Console.WriteLine($"Follow relationship created: {ozgur.UserName} -> {alican.UserName}");
+                }
+
+                // gürkanaltunok follows alicanaltun (back)
+                var follow4 = await context.UserFollows
+                    .FirstOrDefaultAsync(uf => uf.FollowerId == gurkan.Id && uf.FollowingId == alican.Id);
+                if (follow4 == null)
+                {
+                    context.UserFollows.Add(new UserFollow
+                    {
+                        FollowerId = gurkan.Id,
+                        FollowingId = alican.Id,
+                        FollowedAt = DateTime.UtcNow
+                    });
+                    Console.WriteLine($"Follow relationship created: {gurkan.UserName} -> {alican.UserName}");
+                }
+
+                await context.SaveChangesAsync();
+                Console.WriteLine("Follow relationships created successfully!");
+
+                // Create group chat for the group
+                var existingGroupChat = await context.GroupChats
+                    .FirstOrDefaultAsync(gc => gc.GroupID == group.GroupID && !gc.IsDeleted);
+                
+                if (existingGroupChat == null)
+                {
+                    var groupChat = new GroupChat
+                    {
+                        GroupID = group.GroupID,
+                        Name = "General",
+                        Description = "General group chat",
+                        CreatedAt = DateTime.UtcNow,
+                        IsDeleted = false
+                    };
+                    context.GroupChats.Add(groupChat);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine($"Group chat created for group: {group.Name} (ID: {groupChat.GroupChatID})");
+
+                    // Add all group members as participants
+                    foreach (var user in createdUsers)
+                    {
+                        var participant = new GroupChatParticipant
+                        {
+                            GroupChatID = groupChat.GroupChatID,
+                            UserId = user.Id,
+                            JoinedAt = DateTime.UtcNow,
+                            HasLeft = false
+                        };
+                        context.GroupChatParticipants.Add(participant);
+                        Console.WriteLine($"User added to group chat: {user.UserName}");
+                    }
+                    await context.SaveChangesAsync();
+                    Console.WriteLine("All users added to group chat!");
+
+                    // Add example message to group chat
+                    var groupChatMessage = new ChatMessage
+                    {
+                        Content = "selam dagcilar",
+                        SenderId = alican.Id,
+                        GroupChatId = groupChat.GroupChatID,
+                        SentAt = DateTime.UtcNow,
+                        IsRead = false,
+                        IsDeleted = false
+                    };
+                    context.ChatMessages.Add(groupChatMessage);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine("Example message added to group chat: 'selam dagcilar'");
+                }
+                else
+                {
+                    Console.WriteLine($"Group chat already exists for group: {existingGroup.Name}");
+                    
+                    // Ensure all users are participants
+                    foreach (var user in createdUsers)
+                    {
+                        var existingParticipant = await context.GroupChatParticipants
+                            .FirstOrDefaultAsync(p => p.GroupChatID == existingGroupChat.GroupChatID && 
+                                                      p.UserId == user.Id);
+                        if (existingParticipant == null)
+                        {
+                            var participant = new GroupChatParticipant
+                            {
+                                GroupChatID = existingGroupChat.GroupChatID,
+                                UserId = user.Id,
+                                JoinedAt = DateTime.UtcNow,
+                                HasLeft = false
+                            };
+                            context.GroupChatParticipants.Add(participant);
+                            Console.WriteLine($"User added to existing group chat: {user.UserName}");
+                        }
+                    }
+                    await context.SaveChangesAsync();
+
+                    // Add example message if it doesn't exist
+                    var existingMessage = await context.ChatMessages
+                        .FirstOrDefaultAsync(m => m.GroupChatId == existingGroupChat.GroupChatID && 
+                                                  m.Content == "selam dagcilar" && 
+                                                  !m.IsDeleted);
+                    if (existingMessage == null)
+                    {
+                        var groupChatMessage = new ChatMessage
+                        {
+                            Content = "selam dagcilar",
+                            SenderId = alican.Id,
+                            GroupChatId = existingGroupChat.GroupChatID,
+                            SentAt = DateTime.UtcNow,
+                            IsRead = false,
+                            IsDeleted = false
+                        };
+                        context.ChatMessages.Add(groupChatMessage);
+                        await context.SaveChangesAsync();
+                        Console.WriteLine("Example message added to existing group chat: 'selam dagcilar'");
+                    }
+                }
+
+                // Create private chats between alicanaltun and other users
+                // alicanaltun <-> özgürevecen
+                var privateChat1 = await context.PrivateChats
+                    .FirstOrDefaultAsync(pc => 
+                        ((pc.User1Id == alican.Id && pc.User2Id == ozgur.Id) ||
+                         (pc.User1Id == ozgur.Id && pc.User2Id == alican.Id)) && 
+                        !pc.IsDeleted);
+                
+                if (privateChat1 == null)
+                {
+                    privateChat1 = new PrivateChat
+                    {
+                        User1Id = alican.Id,
+                        User2Id = ozgur.Id,
+                        CreatedAt = DateTime.UtcNow,
+                        IsDeleted = false
+                    };
+                    context.PrivateChats.Add(privateChat1);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine($"Private chat created: {alican.UserName} <-> {ozgur.UserName}");
+
+                    // Add example message
+                    var privateMessage1 = new ChatMessage
+                    {
+                        Content = "merhaba",
+                        SenderId = alican.Id,
+                        PrivateChatId = privateChat1.PrivateChatID,
+                        SentAt = DateTime.UtcNow,
+                        IsRead = false,
+                        IsDeleted = false
+                    };
+                    context.ChatMessages.Add(privateMessage1);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine($"Example message added to private chat: 'merhaba'");
+                }
+                else
+                {
+                    // Add example message if it doesn't exist
+                    var existingPrivateMessage1 = await context.ChatMessages
+                        .FirstOrDefaultAsync(m => m.PrivateChatId == privateChat1.PrivateChatID && 
+                                                  m.Content == "merhaba" && 
+                                                  !m.IsDeleted);
+                    if (existingPrivateMessage1 == null)
+                    {
+                        var privateMessage1 = new ChatMessage
+                        {
+                            Content = "merhaba",
+                            SenderId = alican.Id,
+                            PrivateChatId = privateChat1.PrivateChatID,
+                            SentAt = DateTime.UtcNow,
+                            IsRead = false,
+                            IsDeleted = false
+                        };
+                        context.ChatMessages.Add(privateMessage1);
+                        await context.SaveChangesAsync();
+                        Console.WriteLine($"Example message added to existing private chat: 'merhaba'");
+                    }
+                }
+
+                // alicanaltun <-> gürkanaltunok
+                var privateChat2 = await context.PrivateChats
+                    .FirstOrDefaultAsync(pc => 
+                        ((pc.User1Id == alican.Id && pc.User2Id == gurkan.Id) ||
+                         (pc.User1Id == gurkan.Id && pc.User2Id == alican.Id)) && 
+                        !pc.IsDeleted);
+                
+                if (privateChat2 == null)
+                {
+                    privateChat2 = new PrivateChat
+                    {
+                        User1Id = alican.Id,
+                        User2Id = gurkan.Id,
+                        CreatedAt = DateTime.UtcNow,
+                        IsDeleted = false
+                    };
+                    context.PrivateChats.Add(privateChat2);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine($"Private chat created: {alican.UserName} <-> {gurkan.UserName}");
+
+                    // Add example message
+                    var privateMessage2 = new ChatMessage
+                    {
+                        Content = "merhaba",
+                        SenderId = alican.Id,
+                        PrivateChatId = privateChat2.PrivateChatID,
+                        SentAt = DateTime.UtcNow,
+                        IsRead = false,
+                        IsDeleted = false
+                    };
+                    context.ChatMessages.Add(privateMessage2);
+                    await context.SaveChangesAsync();
+                    Console.WriteLine($"Example message added to private chat: 'merhaba'");
+                }
+                else
+                {
+                    // Add example message if it doesn't exist
+                    var existingPrivateMessage2 = await context.ChatMessages
+                        .FirstOrDefaultAsync(m => m.PrivateChatId == privateChat2.PrivateChatID && 
+                                                  m.Content == "merhaba" && 
+                                                  !m.IsDeleted);
+                    if (existingPrivateMessage2 == null)
+                    {
+                        var privateMessage2 = new ChatMessage
+                        {
+                            Content = "merhaba",
+                            SenderId = alican.Id,
+                            PrivateChatId = privateChat2.PrivateChatID,
+                            SentAt = DateTime.UtcNow,
+                            IsRead = false,
+                            IsDeleted = false
+                        };
+                        context.ChatMessages.Add(privateMessage2);
+                        await context.SaveChangesAsync();
+                        Console.WriteLine($"Example message added to existing private chat: 'merhaba'");
+                    }
+                }
+            }
+        }
+        else
+        {
+            Console.WriteLine($"Group already exists: {existingGroup.Name} (ID: {existingGroup.GroupID})");
+            
+            // Ensure all users are in the group (first user is admin)
+            for (int i = 0; i < createdUsers.Count; i++)
+            {
+                var user = createdUsers[i];
+                var existingUserGroup = await context.UserGroups
+                    .FirstOrDefaultAsync(ug => ug.UserID == user.Id && ug.GroupID == existingGroup.GroupID);
+
+                if (existingUserGroup == null)
+                {
+                    var userGroup = new UserGroup
+                    {
+                        UserID = user.Id,
+                        GroupID = existingGroup.GroupID
+                    };
+                    context.UserGroups.Add(userGroup);
+                    var role = i == 0 ? " (Admin)" : "";
+                    Console.WriteLine($"User added to existing group: {user.UserName}{role}");
+                }
+            }
+            await context.SaveChangesAsync();
+
+            // Create follow relationships if they don't exist
+            if (createdUsers.Count >= 3)
+            {
+                var alican = createdUsers[0];
+                var ozgur = createdUsers[1];
+                var gurkan = createdUsers[2];
+
+                var follows = new[]
+                {
+                    new { Follower = alican, Following = ozgur },
+                    new { Follower = alican, Following = gurkan },
+                    new { Follower = ozgur, Following = alican },
+                    new { Follower = gurkan, Following = alican }
+                };
+
+                foreach (var follow in follows)
+                {
+                    var existing = await context.UserFollows
+                        .FirstOrDefaultAsync(uf => uf.FollowerId == follow.Follower.Id && 
+                                                   uf.FollowingId == follow.Following.Id);
+                    if (existing == null)
+                    {
+                        context.UserFollows.Add(new UserFollow
+                        {
+                            FollowerId = follow.Follower.Id,
+                            FollowingId = follow.Following.Id,
+                            FollowedAt = DateTime.UtcNow
+                        });
+                        Console.WriteLine($"Follow relationship created: {follow.Follower.UserName} -> {follow.Following.UserName}");
+                    }
+                }
+                await context.SaveChangesAsync();
+            }
+
+            // Create or ensure group chat exists
+            var groupChat = await context.GroupChats
+                .FirstOrDefaultAsync(gc => gc.GroupID == existingGroup.GroupID && !gc.IsDeleted);
+            
+            if (groupChat == null)
+            {
+                groupChat = new GroupChat
+                {
+                    GroupID = existingGroup.GroupID,
+                    Name = "General",
+                    Description = "General group chat",
+                    CreatedAt = DateTime.UtcNow,
+                    IsDeleted = false
+                };
+                context.GroupChats.Add(groupChat);
+                await context.SaveChangesAsync();
+                Console.WriteLine($"Group chat created for existing group: {existingGroup.Name}");
+            }
+
+            // Ensure all users are participants
+            foreach (var user in createdUsers)
+            {
+                var existingParticipant = await context.GroupChatParticipants
+                    .FirstOrDefaultAsync(p => p.GroupChatID == groupChat.GroupChatID && 
+                                              p.UserId == user.Id);
+                if (existingParticipant == null)
+                {
+                    var participant = new GroupChatParticipant
+                    {
+                        GroupChatID = groupChat.GroupChatID,
+                        UserId = user.Id,
+                        JoinedAt = DateTime.UtcNow,
+                        HasLeft = false
+                    };
+                    context.GroupChatParticipants.Add(participant);
+                    Console.WriteLine($"User added to group chat: {user.UserName}");
+                }
+            }
+            await context.SaveChangesAsync();
         }
     }
 }

@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { chatApi, ChatMessageDto, PrivateChatDto } from '@/lib/api/chat';
+import { chatApi, ChatMessageDto, PrivateChatDto, GroupChatDto } from '@/lib/api/chat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 
 type ChatTab = 'private' | 'group';
+type SelectedChat = PrivateChatDto | GroupChatDto | null;
 
 export default function ChatWidget() {
   const { user, isAuthenticated } = useAuth();
@@ -13,7 +14,8 @@ export default function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ChatTab>('private');
   const [privateChats, setPrivateChats] = useState<PrivateChatDto[]>([]);
-  const [selectedChat, setSelectedChat] = useState<PrivateChatDto | null>(null);
+  const [groupChats, setGroupChats] = useState<GroupChatDto[]>([]);
+  const [selectedChat, setSelectedChat] = useState<SelectedChat>(null);
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -33,10 +35,14 @@ export default function ChatWidget() {
     }
   }, [isOpen, selectedChat]);
 
-  // Load private chats when widget opens
+  // Load chats when widget opens
   useEffect(() => {
-    if (isOpen && activeTab === 'private' && isAuthenticated && !selectedChat) {
-      loadPrivateChats();
+    if (isOpen && isAuthenticated && !selectedChat) {
+      if (activeTab === 'private') {
+        loadPrivateChats();
+      } else if (activeTab === 'group') {
+        loadGroupChats();
+      }
     }
   }, [isOpen, activeTab, isAuthenticated]);
 
@@ -47,6 +53,18 @@ export default function ChatWidget() {
       setPrivateChats(chats);
     } catch (error) {
       console.error('Error loading private chats:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadGroupChats = async () => {
+    setIsLoading(true);
+    try {
+      const chats = await chatApi.getUserGroupChats();
+      setGroupChats(chats);
+    } catch (error) {
+      console.error('Error loading group chats:', error);
     } finally {
       setIsLoading(false);
     }
@@ -64,7 +82,12 @@ export default function ChatWidget() {
 
     setIsLoading(true);
     try {
-      const msgs = await chatApi.getPrivateChatMessages(selectedChat.privateChatID);
+      let msgs: ChatMessageDto[] = [];
+      if ('privateChatID' in selectedChat) {
+        msgs = await chatApi.getPrivateChatMessages(selectedChat.privateChatID);
+      } else if ('groupChatID' in selectedChat) {
+        msgs = await chatApi.getGroupChatMessages(selectedChat.groupChatID);
+      }
       setMessages(msgs);
     } catch (error) {
       console.error('Error loading messages:', error);
@@ -79,10 +102,20 @@ export default function ChatWidget() {
 
     setIsSending(true);
     try {
-      const message = await chatApi.sendMessage({
-        content: newMessage.trim(),
-        privateChatId: selectedChat.privateChatID,
-      });
+      let message: ChatMessageDto;
+      if ('privateChatID' in selectedChat) {
+        message = await chatApi.sendMessage({
+          content: newMessage.trim(),
+          privateChatId: selectedChat.privateChatID,
+        });
+      } else if ('groupChatID' in selectedChat) {
+        message = await chatApi.sendMessage({
+          content: newMessage.trim(),
+          groupChatId: selectedChat.groupChatID,
+        });
+      } else {
+        return;
+      }
 
       setMessages((prev) => [...prev, message]);
       setNewMessage('');
@@ -252,10 +285,55 @@ export default function ChatWidget() {
                     </div>
                   )
                 ) : (
-                  <div className="text-center text-gray-500 py-8 px-4">
-                    <p className="text-sm">Group chats will appear here</p>
-                    <p className="text-xs mt-2">Group chats coming soon</p>
-                  </div>
+                  isLoading ? (
+                    <div className="text-center text-gray-500 py-8">
+                      <p className="text-sm">Loading...</p>
+                    </div>
+                  ) : groupChats.length === 0 ? (
+                    <div className="text-center text-gray-500 py-8 px-4">
+                      <p className="text-sm">No group chats yet</p>
+                      <p className="text-xs mt-2">Join a group to start chatting</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-200">
+                      {groupChats.map((chat) => (
+                        <button
+                          key={chat.groupChatID}
+                          onClick={() => setSelectedChat(chat)}
+                          className="w-full p-3 hover:bg-gray-50 transition-colors text-left flex items-center gap-3"
+                        >
+                          <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
+                            <span className="text-[#1C4633] text-sm font-medium">
+                              {chat.groupName[0]?.toUpperCase() || 'G'}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-1">
+                              <p className="font-medium text-sm text-gray-900 truncate">
+                                {chat.groupName}
+                              </p>
+                              {chat.unreadCount > 0 && (
+                                <span className="bg-[#1C4633] text-white text-xs font-semibold rounded-full px-2 py-0.5 flex-shrink-0">
+                                  {chat.unreadCount}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-500 truncate">{chat.name}</p>
+                            {chat.lastMessage && (
+                              <p className="text-xs text-gray-500 truncate mt-1">
+                                {chat.lastMessage.content}
+                              </p>
+                            )}
+                            {chat.lastMessage && (
+                              <p className="text-xs text-gray-400 mt-1">
+                                {formatTime(chat.lastMessage.sentAt)}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )
                 )}
               </div>
             ) : (
@@ -302,6 +380,7 @@ export default function ChatWidget() {
                   ) : (
                     messages.map((message) => {
                       const isOwn = message.senderId === user?.userId;
+                      const isGroupChat = 'groupChatID' in (selectedChat || {});
                       return (
                         <div
                           key={message.chatMessageID}
@@ -314,7 +393,7 @@ export default function ChatWidget() {
                                 : 'bg-gray-100 text-[#1C4633]'
                             }`}
                           >
-                            {!isOwn && (
+                            {!isOwn && isGroupChat && (
                               <p className="text-xs font-medium mb-1 opacity-75 text-[#1C4633]">
                                 {message.senderName}
                               </p>

@@ -42,8 +42,18 @@ public class GroupsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<GroupDto>>> GetAllGroups()
     {
-        var groups = await _groupService.GetAllGroupsAsync();
-        return Ok(groups);
+        try
+        {
+            _logger.LogInformation("GetAllGroups endpoint called");
+            var groups = await _groupService.GetAllGroupsAsync();
+            _logger.LogInformation("GetAllGroups returned {Count} groups", groups.Count());
+            return Ok(groups);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting all groups: {Message}", ex.Message);
+            return StatusCode(500, new { message = "Gruplar yüklenirken bir hata oluştu.", error = ex.Message });
+        }
     }
 
     // GET: api/Groups/5
@@ -120,4 +130,59 @@ public class GroupsController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    // POST: api/Groups/5/invite
+    [HttpPost("{id}/invite")]
+    public async Task<IActionResult> InviteUserToGroup(int id, [FromBody] InviteUserRequest request)
+    {
+        var inviterUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        
+        if (string.IsNullOrEmpty(inviterUserId)) return Unauthorized();
+        if (string.IsNullOrEmpty(request.UserId)) return BadRequest(new { message = "User ID is required." });
+
+        try
+        {
+            var result = await _groupService.InviteUserToGroupAsync(inviterUserId, request.UserId, id);
+            if (!result) return BadRequest(new { message = "Failed to send invitation. User might already be a member or already invited." });
+            
+            return Ok(new { message = "Invitation sent successfully." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error inviting user to group");
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    // POST: api/Groups/accept-invitation
+    [HttpPost("accept-invitation")]
+    public async Task<IActionResult> AcceptInvitation([FromBody] AcceptInvitationRequest request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        try
+        {
+            var result = await _groupService.AcceptGroupInvitationAsync(userId, request.NotificationId);
+            if (!result) return BadRequest(new { message = "Failed to accept invitation." });
+            
+            return Ok(new { message = "Successfully joined the group." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error accepting group invitation");
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+}
+
+public class InviteUserRequest
+{
+    public string UserId { get; set; } = string.Empty;
+}
+
+public class AcceptInvitationRequest
+{
+    public int NotificationId { get; set; }
 }

@@ -1,0 +1,59 @@
+import { apiClient } from './client';
+
+export interface GroupDto {
+  groupID: number;
+  name: string;
+  description: string;
+  activityTypeID: number;
+  activityTypeName?: string | null;
+  memberCount: number;
+}
+
+export interface CreateGroupDto {
+  name: string;
+  description: string;
+  activityTypeID: number;
+}
+
+export interface UserGroupDto {
+  userID: string;
+  userName?: string | null;
+  userEmail?: string | null;
+  groupID: number;
+  groupName?: string | null;
+}
+
+export const groupsApi = {
+  getAll: async (): Promise<GroupDto[]> => {
+    return apiClient.get<GroupDto[]>('/api/groups');
+  },
+
+  getById: async (id: number): Promise<GroupDto> => {
+    return apiClient.get<GroupDto>(`/api/groups/${id}`);
+  },
+
+  create: async (group: CreateGroupDto): Promise<GroupDto> => {
+    return apiClient.post<GroupDto>('/api/groups', group);
+  },
+
+  join: async (groupId: number): Promise<void> => {
+    return apiClient.post<void>(`/api/groups/${groupId}/join`, {});
+  },
+
+  leave: async (groupId: number): Promise<void> => {
+    return apiClient.post<void>(`/api/groups/${groupId}/leave`, {});
+  },
+
+  getMembers: async (groupId: number): Promise<UserGroupDto[]> => {
+    return apiClient.get<UserGroupDto[]>(`/api/groups/${groupId}/members`);
+  },
+
+  invite: async (groupId: number, userId: string): Promise<void> => {
+    return apiClient.post<void>(`/api/groups/${groupId}/invite`, { userId });
+  },
+
+  acceptInvitation: async (notificationId: number): Promise<void> => {
+    return apiClient.post<void>('/api/groups/accept-invitation', { notificationId });
+  },
+};
+

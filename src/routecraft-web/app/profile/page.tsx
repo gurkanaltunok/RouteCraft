@@ -16,6 +16,10 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   
+  // Follow stats
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
+  
   // Form state
   const [editData, setEditData] = useState({
     userName: '',
@@ -42,6 +46,7 @@ export default function ProfilePage() {
     if (isAuthenticated) {
       loadProfile();
       checkEmailVerificationStatus();
+      loadFollowStats();
     }
   }, [isAuthenticated]);
 
@@ -54,6 +59,16 @@ export default function ProfilePage() {
         userName: userProfile.userName,
         bio: userProfile.bio || '',
       });
+      // Load follow stats after profile is loaded
+      if (userProfile.id) {
+        try {
+          const followProfile = await followApi.getUserProfile(userProfile.id);
+          setFollowerCount(followProfile.followerCount);
+          setFollowingCount(followProfile.followingCount);
+        } catch (error) {
+          console.error('Error loading follow stats:', error);
+        }
+      }
     } catch (error: any) {
       console.error('Error loading profile:', error);
       const errorMessage = error?.message || 'Failed to load profile.';
@@ -70,6 +85,18 @@ export default function ProfilePage() {
     } catch (error) {
       console.error('Error checking email status:', error);
       setEmailVerified(false);
+    }
+  };
+
+  const loadFollowStats = async () => {
+    try {
+      if (profile?.id) {
+        const userProfile = await followApi.getUserProfile(profile.id);
+        setFollowerCount(userProfile.followerCount);
+        setFollowingCount(userProfile.followingCount);
+      }
+    } catch (error) {
+      console.error('Error loading follow stats:', error);
     }
   };
 
@@ -373,6 +400,18 @@ export default function ProfilePage() {
                     {profile.bio || <span className="text-gray-400 italic">No bio yet...</span>}
                   </div>
                 )}
+              </div>
+
+              {/* Follow Stats */}
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-200">
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-[#1C4633]">{followerCount}</div>
+                  <div className="text-sm text-gray-600 mt-1">Followers</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-2xl font-bold text-[#1C4633]">{followingCount}</div>
+                  <div className="text-sm text-gray-600 mt-1">Following</div>
+                </div>
               </div>
 
               {/* Verification Code Input */}
