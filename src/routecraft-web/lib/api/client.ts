@@ -203,7 +203,33 @@ class ApiClient {
       throw error;
     }
 
-    return response.json();
+    // Handle 204 No Content - no body expected
+    if (response.status === 204) {
+      return undefined as any;
+    }
+
+    // For other successful responses, try to parse JSON
+    // But handle empty responses gracefully
+    try {
+      const text = await response.text();
+      
+      // If response is empty, return undefined
+      if (!text || text.trim() === '') {
+        return undefined as any;
+      }
+      
+      // Try to parse as JSON
+      return JSON.parse(text);
+    } catch (parseError) {
+      // If JSON parsing fails and it's a successful response, 
+      // it might be an empty response or non-JSON content
+      if (response.status >= 200 && response.status < 300) {
+        console.warn('Failed to parse JSON response, returning undefined:', parseError);
+        return undefined as any;
+      }
+      // For error responses, re-throw the parse error
+      throw parseError;
+    }
   }
 
   private getToken(): string | null {
