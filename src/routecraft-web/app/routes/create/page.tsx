@@ -4,6 +4,23 @@ import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Map, Marker, Source, Layer } from 'react-map-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +57,155 @@ const difficultyOptions = [
   { value: 3, label: 'Hard' },
 ];
 
+// Sortable Stop Item Component
+interface SortableStopItemProps {
+  stop: Stop;
+  index: number;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMoveUp: (stopId: string) => void;
+  onMoveDown: (stopId: string) => void;
+  onRemove: (stopId: string) => void;
+}
+
+function SortableStopItem({
+  stop,
+  index,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: SortableStopItemProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: stop.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`p-3 bg-[#F4F4F2] rounded-lg border border-[#1C4633]/20 ${
+        isDragging ? 'shadow-lg' : ''
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          {/* Drag Handle - Vertically Centered */}
+          <div className="flex items-center justify-center self-stretch -ml-1">
+            <div
+              {...attributes}
+              {...listeners}
+              className="cursor-grab active:cursor-grabbing p-2.5 hover:bg-gray-100 active:bg-gray-200 rounded transition-all flex items-center justify-center"
+              title="Drag to reorder"
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 16 16"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="text-gray-600"
+              >
+                <circle cx="4" cy="4" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="4" r="1.5" fill="currentColor" />
+                <circle cx="4" cy="8" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="8" r="1.5" fill="currentColor" />
+                <circle cx="4" cy="12" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
+            </div>
+          </div>
+          
+          <div className="w-6 h-6 bg-[#DA922B] rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+            {index + 1}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="font-semibold text-[#1C4633] text-sm">{stop.name}</h4>
+            {stop.category && (
+              <p className="text-xs text-gray-500">{stop.category}</p>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <button
+            onClick={() => onMoveUp(stop.id)}
+            disabled={!canMoveUp}
+            className="p-1.5 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            title="Move up"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="text-[#1C4633]"
+            >
+              <path
+                d="M6 3L3 6H9L6 3Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <button
+            onClick={() => onMoveDown(stop.id)}
+            disabled={!canMoveDown}
+            className="p-1.5 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            title="Move down"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="text-[#1C4633]"
+            >
+              <path
+                d="M6 9L3 6H9L6 9Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <button
+            onClick={() => onRemove(stop.id)}
+            className="p-1 text-red-600 hover:text-red-700 hover:bg-red-50 rounded transition-colors flex items-center justify-center"
+            title="Remove stop"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M12 4L4 12M4 4L12 12"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <p className="text-xs text-gray-600 ml-8">{stop.address}</p>
+    </div>
+  );
+}
+
 function CreateRoutePageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -47,6 +213,14 @@ function CreateRoutePageContent() {
   const mapRef = useRef<any>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [locationRequested, setLocationRequested] = useState(false);
+
+  // DnD Kit sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
   
   // Get route type from URL
   const typeParam = searchParams.get('type');
@@ -335,6 +509,19 @@ function CreateRoutePageContent() {
       [newStops[index], newStops[newIndex]] = [newStops[newIndex], newStops[index]];
       return newStops;
     });
+  };
+
+  // Handle drag end for reordering stops
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (over && active.id !== over.id) {
+      setStops((items) => {
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
+        return arrayMove(items, oldIndex, newIndex);
+      });
+    }
   };
 
   // Clear all stops
@@ -674,54 +861,31 @@ function CreateRoutePageContent() {
                   <p className="text-sm">Search for places using the search box above to add stops</p>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {stops.map((stop, index) => (
-                    <div
-                      key={stop.id}
-                      className="p-3 bg-[#F4F4F2] rounded-lg border border-[#1C4633]/20"
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 bg-[#DA922B] rounded-full flex items-center justify-center text-white text-xs font-bold">
-                            {index + 1}
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-[#1C4633] text-sm">{stop.name}</h4>
-                            {stop.category && (
-                              <p className="text-xs text-gray-500">{stop.category}</p>
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => removeStop(stop.id)}
-                          className="text-red-600 hover:text-red-700 text-sm"
-                          title="Remove stop"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <p className="text-xs text-gray-600 mb-2">{stop.address}</p>
-                      <div className="flex gap-1">
-                        <button
-                          onClick={() => moveStop(stop.id, 'up')}
-                          disabled={index === 0}
-                          className="flex-1 px-2 py-1 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Move up"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          onClick={() => moveStop(stop.id, 'down')}
-                          disabled={index === stops.length - 1}
-                          className="flex-1 px-2 py-1 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Move down"
-                        >
-                          ↓
-                        </button>
-                      </div>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleDragEnd}
+                >
+                  <SortableContext
+                    items={stops.map((stop) => stop.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <div className="space-y-3">
+                      {stops.map((stop, index) => (
+                        <SortableStopItem
+                          key={stop.id}
+                          stop={stop}
+                          index={index}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < stops.length - 1}
+                          onMoveUp={(stopId) => moveStop(stopId, 'up')}
+                          onMoveDown={(stopId) => moveStop(stopId, 'down')}
+                          onRemove={removeStop}
+                        />
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </SortableContext>
+                </DndContext>
               )}
             </div>
           </div>

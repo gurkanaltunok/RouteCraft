@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -11,7 +12,9 @@ interface SidebarProps {
 
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { isAuthenticated } = useAuth();
+  const { showToast } = useToast();
 
   const menuItems = [
     {
@@ -22,6 +25,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       ),
       label: 'Home',
       href: '/',
+      requiresAuth: false,
     },
     {
       icon: (
@@ -61,7 +65,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       ),
       label: 'Trip',
       href: '/trips',
-      requiresAuth: true,
+      requiresAuth: false,
     },
     {
       icon: (
@@ -71,13 +75,27 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       ),
       label: 'Hiking',
       href: '/hiking',
-      requiresAuth: true,
+      requiresAuth: false,
     },
   ];
 
-  const filteredItems = menuItems.filter(
-    (item) => !item.requiresAuth || isAuthenticated
-  );
+  const handleItemClick = (e: React.MouseEvent<HTMLAnchorElement>, item: typeof menuItems[0]) => {
+    if (item.requiresAuth && !isAuthenticated) {
+      e.preventDefault();
+      showToast('Please log in to access this feature', 'info');
+      // Small delay to show toast before redirect
+      setTimeout(() => {
+        router.push('/login');
+      }, 500);
+      if (window.innerWidth < 1024) {
+        onClose();
+      }
+    } else {
+      if (window.innerWidth < 1024) {
+        onClose();
+      }
+    }
+  };
 
   return (
     <>
@@ -96,22 +114,18 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         } lg:translate-x-0`}
       >
         <nav className="p-4 space-y-1">
-          {filteredItems.map((item) => {
+          {menuItems.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => {
-                  if (window.innerWidth < 1024) {
-                    onClose();
-                  }
-                }}
+                onClick={(e) => handleItemClick(e, item)}
                 className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                   isActive
                     ? 'bg-[#1C4633] text-white'
                     : 'text-gray-700 hover:bg-[#F4F4F2]'
-                }`}
+                } ${item.requiresAuth && !isAuthenticated ? 'opacity-75' : ''}`}
               >
                 {item.icon}
                 <span className="font-medium">{item.label}</span>

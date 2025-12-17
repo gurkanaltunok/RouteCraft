@@ -13,6 +13,11 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "RouteCraft - Plan Your Journey",
   description: "Plan your journey and explore the world with RouteCraft",
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({

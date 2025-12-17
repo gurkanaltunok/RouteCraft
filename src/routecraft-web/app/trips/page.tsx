@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import Header from '@/app/components/Header';
@@ -13,6 +13,7 @@ import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 export default function TripsPage() {
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [travelPlans, setTravelPlans] = useState<TravelPlanDto[]>([]);
   const [filteredPlans, setFilteredPlans] = useState<TravelPlanDto[]>([]);
@@ -27,19 +28,18 @@ export default function TripsPage() {
   });
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
-  // Auth kontrolü
+  // Get search query from URL on mount
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login');
+    const urlSearch = searchParams.get('search');
+    if (urlSearch) {
+      setSearchQuery(urlSearch);
     }
-  }, [isAuthenticated, isLoading, router]);
+  }, [searchParams]);
 
-  // Trip routes yükle (RouteType.Trip = 1)
+  // Trip routes yükle (RouteType.Trip = 1) - Public access
   useEffect(() => {
-    if (isAuthenticated) {
-      loadTrips();
-    }
-  }, [isAuthenticated]);
+    loadTrips();
+  }, []);
 
   // Apply filters and search
   useEffect(() => {
@@ -92,31 +92,34 @@ export default function TripsPage() {
     try {
       setIsLoadingPlans(true);
       
-      // Verify token exists before making request
-      if (typeof window !== 'undefined') {
-        const token = localStorage.getItem('auth_token');
-        console.log('TripsPage: Loading trips. Token exists?', !!token);
-        if (!token) {
-          console.error('TripsPage: No token found! Redirecting to login...');
-          router.push('/login');
-          return;
+      // Try to load trips (public access)
+      try {
+        const plans = await travelPlansApi.getByType(1); // RouteType.Trip = 1
+        setTravelPlans(plans);
+        setFilteredPlans(plans);
+      } catch (apiError: any) {
+        // If API requires auth, try getAll instead (might be public)
+        if (apiError?.status === 401) {
+          console.log('TripsPage: API requires auth, trying public endpoint...');
+          try {
+            const plans = await travelPlansApi.getAll();
+            // Filter for Trip type (type = 1)
+            const tripPlans = plans.filter(plan => plan.type === 1);
+            setTravelPlans(tripPlans);
+            setFilteredPlans(tripPlans);
+          } catch (publicError) {
+            console.error('Error loading trips:', publicError);
+            setTravelPlans([]);
+            setFilteredPlans([]);
+          }
+        } else {
+          throw apiError;
         }
       }
-      
-      const plans = await travelPlansApi.getByType(1); // RouteType.Trip = 1
-      setTravelPlans(plans);
-      setFilteredPlans(plans);
     } catch (error: any) {
       console.error('Error loading trips:', error);
-      
-      // Handle 401 Unauthorized
-      if (error?.status === 401) {
-        console.error('TripsPage: 401 Unauthorized - redirecting to login');
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('auth_token');
-          router.push('/login');
-        }
-      }
+      setTravelPlans([]);
+      setFilteredPlans([]);
     } finally {
       setIsLoadingPlans(false);
     }
@@ -154,11 +157,6 @@ export default function TripsPage() {
         </div>
       </div>
     );
-  }
-
-  // Auth kontrolü geçtiyse sayfayı göster
-  if (!isAuthenticated) {
-    return null;
   }
 
   return (
