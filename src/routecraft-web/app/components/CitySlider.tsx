@@ -75,7 +75,7 @@ export default function CitySlider() {
   };
 
   return (
-    <div className="relative w-full h-[500px] rounded-2xl overflow-hidden shadow-2xl">
+    <div className="relative w-full h-[200px] md:h-[320px] rounded-2xl overflow-hidden shadow-xl">
       {/* Slides */}
       {cities.map((city, index) => (
         <div
@@ -86,9 +86,11 @@ export default function CitySlider() {
           onClick={() => handleCityClick(city.name)}
         >
           <div
-            className="absolute inset-0 bg-cover bg-center transition-transform duration-[10000ms] ease-out"
+            className="absolute inset-0 transition-transform duration-[10000ms] ease-out"
             style={{
               backgroundImage: `url(${getImageUrl(city)})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center 65%',
               transform: index === currentSlide ? 'scale(1.05)' : 'scale(1)',
             }}
           >
@@ -106,17 +108,17 @@ export default function CitySlider() {
       ))}
 
       {/* City Action Button - Bottom Center */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10">
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
         <button
           onClick={() => handleCityClick(cities[currentSlide].name)}
-          className="bg-black/50 backdrop-blur-sm text-white font-bold uppercase tracking-wide rounded-full px-6 py-3 hover:bg-black/70 transition-all transform hover:scale-105 shadow-lg"
+          className="bg-black/50 backdrop-blur-sm text-white font-bold uppercase tracking-wide rounded-full px-5 py-1.5 text-sm hover:bg-black/70 transition-all transform hover:scale-105 shadow-lg"
         >
           SHOW ROUTES IN {cities[currentSlide].name}
         </button>
       </div>
 
       {/* Slide Indicators */}
-      <div className="absolute bottom-6 right-6 flex space-x-2 z-10">
+      <div className="absolute bottom-4 right-4 flex space-x-2 z-10">
         {cities.map((_, index) => (
           <button
             key={index}
