@@ -480,6 +480,93 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.ToTable("GroupComments");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEvent", b =>
+                {
+                    b.Property<int>("GroupEventID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupEventID"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EventDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("GroupID")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Location")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("MaxParticipants")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("GroupEventID");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("GroupID", "EventDate");
+
+                    b.ToTable("GroupEvents");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEventParticipant", b =>
+                {
+                    b.Property<int>("GroupEventParticipantID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupEventParticipantID"));
+
+                    b.Property<int>("GroupEventID")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserID")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("GroupEventParticipantID");
+
+                    b.HasIndex("UserID");
+
+                    b.HasIndex("GroupEventID", "UserID")
+                        .IsUnique();
+
+                    b.ToTable("GroupEventParticipants");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.Notification", b =>
                 {
                     b.Property<int>("NotificationID")
@@ -943,6 +1030,44 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("Group");
                 });
 
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEvent", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RouteCraft.Domain.Entities.Group", "Group")
+                        .WithMany("Events")
+                        .HasForeignKey("GroupID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEventParticipant", b =>
+                {
+                    b.HasOne("RouteCraft.Domain.Entities.GroupEvent", "GroupEvent")
+                        .WithMany("Participants")
+                        .HasForeignKey("GroupEventID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GroupEvent");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("RouteCraft.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("RouteCraft.Domain.Entities.AppUser", "User")
@@ -1122,6 +1247,8 @@ namespace RouteCraft.Infrastructure.Migrations
                 {
                     b.Navigation("Comments");
 
+                    b.Navigation("Events");
+
                     b.Navigation("GroupChats");
 
                     b.Navigation("Members");
@@ -1131,6 +1258,11 @@ namespace RouteCraft.Infrastructure.Migrations
                 {
                     b.Navigation("Messages");
 
+                    b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEvent", b =>
+                {
                     b.Navigation("Participants");
                 });
 

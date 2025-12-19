@@ -20,6 +20,8 @@ public interface IApplicationDbContext
     DbSet<Group> Groups { get; }
     DbSet<UserGroup> UserGroups { get; }
     DbSet<GroupComment> GroupComments { get; }
+    DbSet<GroupEvent> GroupEvents { get; }
+    DbSet<GroupEventParticipant> GroupEventParticipants { get; }
     
     // Follow and Chat entities
     DbSet<UserFollow> UserFollows { get; }

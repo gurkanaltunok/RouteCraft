@@ -1,24 +1,24 @@
 namespace RouteCraft.Domain.Entities;
 
 /// <summary>
-/// Kullanıcı takipleşme ilişkisi
+/// User follow relationship
 /// </summary>
 public class UserFollow
 {
     public int UserFollowID { get; set; }
     
     /// <summary>
-    /// Takip eden kullanıcı ID
+    /// Follower user ID
     /// </summary>
     public string FollowerId { get; set; } = string.Empty;
     
     /// <summary>
-    /// Takip edilen kullanıcı ID
+    /// Following user ID
     /// </summary>
     public string FollowingId { get; set; } = string.Empty;
     
     /// <summary>
-    /// Takip etme tarihi
+    /// Follow date
     /// </summary>
     public DateTime FollowedAt { get; set; } = DateTime.UtcNow;
     

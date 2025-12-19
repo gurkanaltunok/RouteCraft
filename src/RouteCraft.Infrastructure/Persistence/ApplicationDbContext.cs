@@ -22,6 +22,8 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
     public DbSet<Group> Groups { get; set; } = default!;
     public DbSet<UserGroup> UserGroups { get; set; } = default!;
     public DbSet<GroupComment> GroupComments { get; set; } = default!;
+    public DbSet<GroupEvent> GroupEvents { get; set; } = default!;
+    public DbSet<GroupEventParticipant> GroupEventParticipants { get; set; } = default!;
     
     // Follow and Chat entities
     public DbSet<UserFollow> UserFollows { get; set; } = default!;
@@ -211,6 +213,10 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
         // Filter out soft-deleted groups
         builder.Entity<Group>().HasQueryFilter(g => !g.IsDeleted);
 
+        // Filter out soft-deleted group events
+        builder.Entity<GroupEvent>().HasQueryFilter(ge => !ge.IsDeleted);
+        builder.Entity<GroupEventParticipant>().HasQueryFilter(gep => !gep.IsDeleted);
+
         // Filter out soft-deleted daily plans
         builder.Entity<DailyPlan>().HasQueryFilter(dp => !dp.IsDeleted);
 
@@ -348,6 +354,50 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
 
         // Filter out deleted notifications
         builder.Entity<Notification>().HasQueryFilter(n => !n.IsDeleted);
+
+        // GroupEvent relationships
+        builder.Entity<GroupEvent>(entity =>
+        {
+            entity.HasKey(e => e.GroupEventID);
+            
+            entity.HasOne(ge => ge.Group)
+                  .WithMany(g => g.Events)
+                  .HasForeignKey(ge => ge.GroupID)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            entity.HasOne(ge => ge.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(ge => ge.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
+            // Configure decimal precision for coordinates
+            entity.Property(ge => ge.Latitude)
+                  .HasPrecision(18, 8);
+            entity.Property(ge => ge.Longitude)
+                  .HasPrecision(18, 8);
+            
+            // Index for faster queries
+            entity.HasIndex(e => new { e.GroupID, e.EventDate });
+        });
+
+        // GroupEventParticipant relationships
+        builder.Entity<GroupEventParticipant>(entity =>
+        {
+            entity.HasKey(e => e.GroupEventParticipantID);
+            
+            // Unique constraint: A user can only participate once per event
+            entity.HasIndex(e => new { e.GroupEventID, e.UserID }).IsUnique();
+            
+            entity.HasOne(gep => gep.GroupEvent)
+                  .WithMany(ge => ge.Participants)
+                  .HasForeignKey(gep => gep.GroupEventID)
+                  .OnDelete(DeleteBehavior.Cascade);
+            
+            entity.HasOne(gep => gep.User)
+                  .WithMany()
+                  .HasForeignKey(gep => gep.UserID)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }
 

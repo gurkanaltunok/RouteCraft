@@ -588,7 +588,7 @@ function CreateRoutePageContent() {
       console.error('Error response:', err.response);
       console.error('Full error:', JSON.stringify(err, Object.getOwnPropertyNames(err), 2));
       
-      let errorMessage = 'Rota kaydedilirken bir hata oluştu.';
+      let errorMessage = 'An error occurred while saving the route.';
       
       // Try to get detailed error from response
       if (err.response?.data) {
@@ -609,7 +609,7 @@ function CreateRoutePageContent() {
             : JSON.stringify(err.response.data.details);
           errorMessage += `\n\nDetay: ${details.substring(0, 200)}`;
         } else if (err.response.data.innerException) {
-          errorMessage += `\n\nİç Hata: ${err.response.data.innerException}`;
+          errorMessage += `\n\nInternal Error: ${err.response.data.innerException}`;
         }
       } else if (err.message) {
         errorMessage = err.message;
@@ -626,7 +626,7 @@ function CreateRoutePageContent() {
       } else if (err.status === 403) {
         errorMessage = 'Bu işlem için yetkiniz yok.';
       } else if (err.status === 500) {
-        errorMessage = 'Sunucu hatası oluştu. Lütfen daha sonra tekrar deneyin.';
+        errorMessage = 'Server error occurred. Please try again later.';
       }
       
       console.error('Final error message to display:', errorMessage);

@@ -23,7 +23,7 @@ public class GroupService : IGroupService
         _mediator = mediator;
     }
 
-    public async Task<GroupDto> CreateGroupAsync(CreateGroupDto createGroupDto, CancellationToken cancellationToken = default)
+    public async Task<GroupDto> CreateGroupAsync(CreateGroupDto createGroupDto, string creatorUserId, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -46,11 +46,20 @@ public class GroupService : IGroupService
             _context.Groups.Add(group);
             await _context.SaveChangesAsync(cancellationToken);
 
+            // Automatically add creator as first member (admin)
+            var userGroup = new UserGroup
+            {
+                UserID = creatorUserId,
+                GroupID = group.GroupID
+            };
+            _context.UserGroups.Add(userGroup);
+            await _context.SaveChangesAsync(cancellationToken);
+
             // Get ActivityType name
             var activityType = await _context.ActivityTypes
                 .FirstOrDefaultAsync(at => at.ActivityTypeID == group.ActivityTypeID, cancellationToken);
 
-            _logger.LogInformation("Group created successfully: {GroupId}", group.GroupID);
+            _logger.LogInformation("Group created successfully: {GroupId} by user {UserId}", group.GroupID, creatorUserId);
 
             return new GroupDto
             {
@@ -59,7 +68,7 @@ public class GroupService : IGroupService
                 Description = group.Description,
                 ActivityTypeID = group.ActivityTypeID,
                 ActivityTypeName = activityType?.Name,
-                MemberCount = 0 // New group has no members yet
+                MemberCount = 1 // Creator is automatically added
             };
         }
         catch (Exception ex)

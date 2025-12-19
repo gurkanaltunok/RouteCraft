@@ -174,8 +174,10 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<Role>>();
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await SeedData.SeedAdminUser(userManager);
+    await SeedData.SeedAdminUser(userManager, roleManager);
+    await SeedData.SeedActivityTypes(dbContext);
     await SeedData.SeedTestUsersAndGroup(userManager, dbContext);
 }
 

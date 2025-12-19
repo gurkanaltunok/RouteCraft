@@ -351,7 +351,7 @@ export default function ChatWidget() {
                     )}
                   </div>
                   <div className="flex-1">
-                    <p className="font-medium text-sm">{selectedChat.otherUser?.userName || 'Kullanıcı'}</p>
+                    <p className="font-medium text-sm">{selectedChat.otherUser?.userName || 'User'}</p>
                   </div>
                   <button
                     onClick={() => {

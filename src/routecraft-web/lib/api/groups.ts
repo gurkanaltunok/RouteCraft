@@ -55,5 +55,22 @@ export const groupsApi = {
   acceptInvitation: async (notificationId: number): Promise<void> => {
     return apiClient.post<void>('/api/groups/accept-invitation', { notificationId });
   },
+
+  getMyGroups: async (): Promise<GroupDto[]> => {
+    return apiClient.get<GroupDto[]>('/api/groups/my-groups');
+  },
+};
+
+export interface ActivityTypeDto {
+  activityTypeID: number;
+  name: string;
+  description?: string | null;
+  iconUrl?: string | null;
+}
+
+export const activityTypesApi = {
+  getAll: async (): Promise<ActivityTypeDto[]> => {
+    return apiClient.get<ActivityTypeDto[]>('/api/ActivityTypes');
+  },
 };
 

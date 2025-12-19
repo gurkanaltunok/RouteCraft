@@ -13,20 +13,20 @@ import MapControls from './MapControls';
 import RoutePopup from './RoutePopup';
 import CreateRouteModal from './CreateRouteModal';
 
-// Rota türleri için renkler
+// Colors for route types
 const routeTypeColors: Record<number, string> = {
-  1: '#0074D9', // Gezi - Mavi
-  2: '#2ECC40', // Yürüyüş - Yeşil
+  1: '#0074D9', // Trip - Blue
+  2: '#2ECC40', // Hiking - Green
 };
 
-// Zorluk seviyesi renkleri
+// Difficulty level colors
 const difficultyColors: Record<number, string> = {
-  1: '#2ECC40', // Kolay - Yeşil
-  2: '#FFDC00', // Orta - Sarı
-  3: '#FF4136', // Zor - Kırmızı
+  1: '#2ECC40', // Easy - Green
+  2: '#FFDC00', // Medium - Yellow
+  3: '#FF4136', // Hard - Red
 };
 
-// Rota çizgisi stili
+// Route line style
 const getRouteLayerStyle = (difficulty: number, type: number) => ({
   id: `route-${difficulty}-${type}`,
   type: 'line' as const,
@@ -61,7 +61,7 @@ function AppMap() {
   const [showCreateModal, setShowCreateModal] = React.useState(false);
   const [editingPlan, setEditingPlan] = React.useState<TravelPlanDto | null>(null);
 
-  // Kaydedilmiş rotalar
+  // Saved routes
   const [travelPlans, setTravelPlans] = React.useState<TravelPlanDto[]>([]);
   const [filteredPlans, setFilteredPlans] = React.useState<TravelPlanDto[]>([]);
   const [selectedPlan, setSelectedPlan] = React.useState<TravelPlanDto | null>(null);
@@ -109,7 +109,7 @@ function AppMap() {
     setFilteredPlans(filtered);
   }, [travelPlans, filters]);
 
-  // Geocoder ekle
+  // Add geocoder
   React.useEffect(() => {
     if (!mapRef.current || !mapboxToken) return;
 
@@ -148,7 +148,7 @@ function AppMap() {
     };
   }, [mapboxToken]);
 
-  // Kullanıcı konumunu al
+  // Get user location
   const getUserLocation = () => {
     if (!navigator.geolocation) {
       setLocationError('Your browser does not support location features.');
@@ -229,7 +229,7 @@ function AppMap() {
 
   const handleSaveRoute = async (data: CreateTravelPlanRequest) => {
     if (!currentRouteGeoJSON || !currentRouteInfo) {
-      throw new Error('Rota çizgisi bulunamadı.');
+      throw new Error('Route line not found.');
     }
 
     // GeoJSON'dan koordinatları çıkar
@@ -247,7 +247,7 @@ function AppMap() {
       });
       setEditingPlan(null);
     } else {
-      // Yeni oluşturma
+      // New creation
       await travelPlansApi.create({
         ...data,
         totalDistanceInMeters: currentRouteInfo.distance,
@@ -595,7 +595,7 @@ function AppMap() {
         )}
       </Map>
 
-      {/* Rota Oluşturma/Düzenleme Modal */}
+      {/* Route Creation/Edit Modal */}
       <CreateRouteModal
         isOpen={showCreateModal}
         onClose={() => {

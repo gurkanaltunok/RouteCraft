@@ -1,24 +1,28 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.Common.Interfaces.Services;
 using RouteCraft.Application.DTOs;
+using RouteCraft.Application.Features.Groups.Queries;
 using System.Security.Claims; // Token'dan ID okumak için gerekli
 
 namespace RouteCraft.API.Controllers;
 
-using Microsoft.AspNetCore.Authentication.JwtBearer; // Bu namespace'i eklemeyi unutma
+using Microsoft.AspNetCore.Authentication.JwtBearer; // Don't forget to add this namespace
 
-[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // <-- İŞTE ÇÖZÜM BU
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // <-- THIS IS THE SOLUTION
 [Route("api/[controller]")]
 [ApiController]
 public class GroupsController : ControllerBase
 {
     private readonly IGroupService _groupService;
+    private readonly IMediator _mediator;
     private readonly ILogger<GroupsController> _logger;
 
-    public GroupsController(IGroupService groupService, ILogger<GroupsController> logger)
+    public GroupsController(IGroupService groupService, IMediator mediator, ILogger<GroupsController> logger)
     {
         _groupService = groupService;
+        _mediator = mediator;
         _logger = logger;
     }
 
@@ -26,9 +30,15 @@ public class GroupsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<GroupDto>> CreateGroup([FromBody] CreateGroupDto createGroupDto)
     {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
         try
         {
-            var group = await _groupService.CreateGroupAsync(createGroupDto);
+            var group = await _groupService.CreateGroupAsync(createGroupDto, userId);
             return CreatedAtAction(nameof(GetGroupById), new { id = group.GroupID }, group);
         }
         catch (Exception ex)
@@ -52,7 +62,7 @@ public class GroupsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting all groups: {Message}", ex.Message);
-            return StatusCode(500, new { message = "Gruplar yüklenirken bir hata oluştu.", error = ex.Message });
+            return StatusCode(500, new { message = "An error occurred while loading groups.", error = ex.Message });
         }
     }
 
@@ -76,7 +86,7 @@ public class GroupsController : ControllerBase
     [HttpPost("{id}/join")]
     public async Task<IActionResult> JoinGroup(int id)
     {
-        // GÜVENLİK GÜNCELLEMESİ: UserId'yi parametreden değil, TOKEN'dan alıyoruz.
+        // SECURITY UPDATE: We get UserId from TOKEN, not from parameter.
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
@@ -98,7 +108,7 @@ public class GroupsController : ControllerBase
     [HttpPost("{id}/leave")]
     public async Task<IActionResult> LeaveGroup(int id)
     {
-        // GÜVENLİK GÜNCELLEMESİ: UserId'yi parametreden değil, TOKEN'dan alıyoruz.
+        // SECURITY UPDATE: We get UserId from TOKEN, not from parameter.
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
         if (string.IsNullOrEmpty(userId)) return Unauthorized();
@@ -173,6 +183,33 @@ public class GroupsController : ControllerBase
         {
             _logger.LogError(ex, "Error accepting group invitation");
             return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Get groups where the current user is a member
+    /// </summary>
+    [HttpGet("my-groups")]
+    [ProducesResponseType(typeof(List<GroupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<GroupDto>>> GetMyGroups()
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var query = new GetUserGroupsQuery { UserId = userId };
+            var groups = await _mediator.Send(query);
+            return Ok(groups);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting user groups");
+            return StatusCode(500, new { message = "An error occurred while loading your groups." });
         }
     }
 }

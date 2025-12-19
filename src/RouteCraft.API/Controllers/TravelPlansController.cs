@@ -54,8 +54,8 @@ public class TravelPlansController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan listesi alınırken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred while retrieving travel plan list.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 
@@ -68,15 +68,15 @@ public class TravelPlansController : ControllerBase
             var travelPlan = await _travelPlanService.GetByIdAsync(id);
             if (travelPlan == null)
             {
-                return NotFound(new { message = "Rota planı bulunamadı." });
+                return NotFound(new { message = "Travel plan not found." });
             }
 
             return Ok(travelPlan);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan alınırken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred while retrieving travel plan.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 
@@ -116,7 +116,7 @@ public class TravelPlansController : ControllerBase
             var allClaims = User.Claims.Select(c => $"{c.Type}={c.Value}").ToList();
             _logger.LogInformation("User claims ({Count}): {Claims}", allClaims.Count, string.Join(", ", allClaims));
             
-            // Kullanıcı ID'sini token'dan al (Authorize attribute sayesinde kullanıcı authenticated olmalı)
+            // Get user ID from token (user should be authenticated due to Authorize attribute)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             
             if (string.IsNullOrEmpty(userId))
@@ -124,7 +124,7 @@ public class TravelPlansController : ControllerBase
                 _logger.LogError("User ID not found in token claims. IsAuthenticated: {IsAuth}, Claims: {Claims}", 
                     User.Identity?.IsAuthenticated ?? false,
                     string.Join(", ", User.Claims.Select(c => $"{c.Type}={c.Value}")));
-                return Unauthorized(new { message = "Kullanıcı kimliği bulunamadı. Lütfen tekrar giriş yapın." });
+                return Unauthorized(new { message = "User identity not found. Please log in again." });
             }
 
             _logger.LogInformation("Creating travel plan for user: {UserId}", userId);
@@ -134,11 +134,11 @@ public class TravelPlansController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan oluşturulurken hata oluştu: {Message}", ex.Message);
+            _logger.LogError(ex, "An error occurred while creating travel plan: {Message}", ex.Message);
             _logger.LogError(ex, "Stack trace: {StackTrace}", ex.StackTrace);
             
             var errorResponse = new { 
-                message = "Rota kaydedilirken bir hata oluştu.", 
+                message = "An error occurred while saving the route.", 
                 error = ex.Message
             };
             
@@ -164,21 +164,21 @@ public class TravelPlansController : ControllerBase
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             if (string.IsNullOrEmpty(userId))
             {
-                return Unauthorized(new { message = "Kullanıcı kimliği bulunamadı." });
+                return Unauthorized(new { message = "User identity not found." });
             }
 
             var travelPlan = await _travelPlanService.UpdateAsync(id, request, userId);
             if (travelPlan == null)
             {
-                return NotFound(new { message = "Rota planı bulunamadı veya düzenleme yetkiniz yok." });
+                return NotFound(new { message = "Travel plan not found or you do not have permission to edit." });
             }
 
             return Ok(travelPlan);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan güncellenirken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred while updating travel plan.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 
@@ -190,21 +190,21 @@ public class TravelPlansController : ControllerBase
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             if (string.IsNullOrEmpty(userId))
             {
-                return Unauthorized(new { message = "Kullanıcı kimliği bulunamadı." });
+                return Unauthorized(new { message = "User identity not found." });
             }
 
             var result = await _travelPlanService.DeleteAsync(id, userId);
             if (!result)
             {
-                return NotFound(new { message = "Rota planı bulunamadı veya silme yetkiniz yok." });
+                return NotFound(new { message = "Travel plan not found or you do not have permission to delete." });
             }
 
             return NoContent();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Travel plan silinirken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred while deleting travel plan.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 
@@ -238,8 +238,8 @@ public class TravelPlansController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Feed alınırken hata oluştu.");
-            return StatusCode(500, new { message = "Bir hata oluştu." });
+            _logger.LogError(ex, "An error occurred while retrieving feed.");
+            return StatusCode(500, new { message = "An error occurred." });
         }
     }
 }

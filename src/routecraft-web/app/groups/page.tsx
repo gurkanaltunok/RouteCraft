@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
-import { groupsApi, GroupDto } from '@/lib/api/groups';
+import { groupsApi, GroupDto, CreateGroupDto, activityTypesApi, ActivityTypeDto } from '@/lib/api/groups';
 
 export default function GroupsPage() {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
@@ -14,7 +14,16 @@ export default function GroupsPage() {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [groups, setGroups] = useState<GroupDto[]>([]);
+  const [userGroups, setUserGroups] = useState<GroupDto[]>([]);
+  const [activityTypes, setActivityTypes] = useState<ActivityTypeDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+  const [groupForm, setGroupForm] = useState<CreateGroupDto>({
+    name: '',
+    description: '',
+    activityTypeID: 0,
+  });
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
 
   // Auth check
   useEffect(() => {
@@ -37,6 +46,12 @@ export default function GroupsPage() {
       const allGroups = await groupsApi.getAll();
       console.log('Groups loaded successfully:', allGroups);
       setGroups(allGroups);
+      
+      // Load user's groups (groups where user is a member)
+      await loadUserGroups();
+      
+      // Load activity types
+      await loadActivityTypes();
     } catch (error: any) {
       console.error('=== ERROR LOADING GROUPS ===');
       console.error('Error object:', error);
@@ -58,6 +73,31 @@ export default function GroupsPage() {
       setGroups([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadUserGroups = async () => {
+    try {
+      const userGroupsList = await groupsApi.getMyGroups();
+      setUserGroups(userGroupsList);
+    } catch (error) {
+      console.error('Error loading user groups:', error);
+      setUserGroups([]);
+    }
+  };
+
+  const loadActivityTypes = async () => {
+    try {
+      const types = await activityTypesApi.getAll();
+      console.log('Activity types loaded:', types);
+      setActivityTypes(types);
+      if (types.length === 0) {
+        showToast('No activity types available. Please contact administrator.', 'warning');
+      }
+    } catch (error) {
+      console.error('Error loading activity types:', error);
+      showToast('Failed to load activity types. Please try again.', 'error');
+      setActivityTypes([]);
     }
   };
 
@@ -91,6 +131,32 @@ export default function GroupsPage() {
     router.push(`/groups/${groupId}`);
   };
 
+  const handleCreateGroup = async () => {
+    if (!groupForm.name.trim() || !groupForm.activityTypeID) {
+      showToast('Please fill in all required fields', 'error');
+      return;
+    }
+
+    try {
+      setIsCreatingGroup(true);
+      const newGroup = await groupsApi.create(groupForm);
+      showToast('Group created successfully', 'success');
+      setShowCreateGroupModal(false);
+      setGroupForm({
+        name: '',
+        description: '',
+        activityTypeID: 0,
+      });
+      // Reload groups (creator is automatically added as member)
+      await loadGroups();
+    } catch (error: any) {
+      console.error('Error creating group:', error);
+      showToast(error.message || 'Error creating group', 'error');
+    } finally {
+      setIsCreatingGroup(false);
+    }
+  };
+
   // Loading state
   if (authLoading || isLoading) {
     return (
@@ -116,11 +182,16 @@ export default function GroupsPage() {
 
         <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto">
           <div className="p-4 md:p-6">
-            {/* Page Header / Toolbar */}
-            <div className="bg-white rounded-lg border border-[#1C4633]/20 p-4 md:p-6 mb-6 shadow-sm">
-              <div className="flex flex-col gap-6">
-                {/* Page Title */}
+            {/* Header */}
+            <div className="mb-8">
+              <div className="flex justify-between items-center mb-4">
                 <h1 className="text-3xl font-bold text-[#1C4633]">Explore Groups</h1>
+                <button
+                  onClick={() => setShowCreateGroupModal(true)}
+                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
+                >
+                  Create Group
+                </button>
               </div>
             </div>
 
@@ -217,6 +288,113 @@ export default function GroupsPage() {
           </div>
         </main>
       </div>
+
+      {/* Create Group Modal */}
+      {showCreateGroupModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-2xl font-bold text-[#1C4633]">Create Group</h2>
+                <button
+                  onClick={() => {
+                    setShowCreateGroupModal(false);
+                    setGroupForm({
+                      name: '',
+                      description: '',
+                      activityTypeID: 0,
+                    });
+                  }}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Group Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={groupForm.name}
+                    onChange={(e) => setGroupForm({ ...groupForm, name: e.target.value })}
+                    placeholder="Enter group name"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    value={groupForm.description}
+                    onChange={(e) => setGroupForm({ ...groupForm, description: e.target.value })}
+                    placeholder="Enter group description"
+                    rows={4}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Activity Type <span className="text-red-500">*</span>
+                  </label>
+                  {activityTypes.length === 0 ? (
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+                      <p className="text-yellow-800 text-sm">
+                        Loading activity types... If this persists, please refresh the page.
+                      </p>
+                    </div>
+                  ) : (
+                    <select
+                      value={groupForm.activityTypeID}
+                      onChange={(e) => setGroupForm({ ...groupForm, activityTypeID: parseInt(e.target.value) })}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                      required
+                    >
+                      <option value={0}>Select an activity type...</option>
+                      {activityTypes.map((type) => (
+                        <option key={type.activityTypeID} value={type.activityTypeID}>
+                          {type.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div className="flex gap-4 pt-4">
+                  <button
+                    onClick={handleCreateGroup}
+                    disabled={isCreatingGroup}
+                    className="flex-1 px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                  >
+                    {isCreatingGroup ? 'Creating...' : 'Create Group'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowCreateGroupModal(false);
+                      setGroupForm({
+                        name: '',
+                        description: '',
+                        activityTypeID: 0,
+                      });
+                    }}
+                    className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

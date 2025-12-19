@@ -1,44 +1,44 @@
 namespace RouteCraft.Domain.Entities;
 
 /// <summary>
-/// Chat mesajları (hem grup hem özel chat için)
+/// Chat messages (for both group and private chat)
 /// </summary>
 public class ChatMessage
 {
     public int ChatMessageID { get; set; }
     
     /// <summary>
-    /// Mesaj içeriği
+    /// Message content
     /// </summary>
     public string Content { get; set; } = string.Empty;
     
     /// <summary>
-    /// Mesajı gönderen kullanıcı ID
+    /// Sender user ID
     /// </summary>
     public string SenderId { get; set; } = string.Empty;
     
     /// <summary>
-    /// Grup chat ID (null ise özel chat)
+    /// Group chat ID (null if private chat)
     /// </summary>
     public int? GroupChatId { get; set; }
     
     /// <summary>
-    /// Özel chat ID (null ise grup chat)
+    /// Private chat ID (null if group chat)
     /// </summary>
     public int? PrivateChatId { get; set; }
     
     /// <summary>
-    /// Mesaj gönderilme tarihi
+    /// Message sent date
     /// </summary>
     public DateTime SentAt { get; set; } = DateTime.UtcNow;
     
     /// <summary>
-    /// Mesaj okundu mu?
+    /// Is message read?
     /// </summary>
     public bool IsRead { get; set; } = false;
     
     /// <summary>
-    /// Mesaj silindi mi? (soft delete)
+    /// Is message deleted? (soft delete)
     /// </summary>
     public bool IsDeleted { get; set; } = false;
     

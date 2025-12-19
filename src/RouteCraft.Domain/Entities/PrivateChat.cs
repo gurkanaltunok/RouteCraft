@@ -1,39 +1,39 @@
 namespace RouteCraft.Domain.Entities;
 
 /// <summary>
-/// Özel chat (iki kullanıcı arasında)
+/// Private chat (between two users)
 /// </summary>
 public class PrivateChat
 {
     public int PrivateChatID { get; set; }
     
     /// <summary>
-    /// İlk kullanıcı ID
+    /// First user ID
     /// </summary>
     public string User1Id { get; set; } = string.Empty;
     
     /// <summary>
-    /// İkinci kullanıcı ID
+    /// Second user ID
     /// </summary>
     public string User2Id { get; set; } = string.Empty;
     
     /// <summary>
-    /// Oluşturulma tarihi
+    /// Creation date
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     
     /// <summary>
-    /// User1'in son okuma tarihi
+    /// User1's last read date
     /// </summary>
     public DateTime? User1LastReadAt { get; set; }
     
     /// <summary>
-    /// User2'in son okuma tarihi
+    /// User2's last read date
     /// </summary>
     public DateTime? User2LastReadAt { get; set; }
     
     /// <summary>
-    /// Silindi mi? (soft delete)
+    /// Is deleted? (soft delete)
     /// </summary>
     public bool IsDeleted { get; set; } = false;
     

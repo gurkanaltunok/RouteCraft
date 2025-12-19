@@ -8,6 +8,7 @@ import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
 import { groupsApi, GroupDto, UserGroupDto } from '@/lib/api/groups';
 import { followApi, UserProfileSummaryDto } from '@/lib/api/follow';
+import { groupEventsApi, GroupEventDto, CreateGroupEventDto } from '@/lib/api/groupEvents';
 
 export default function GroupDetailPage() {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
@@ -19,12 +20,28 @@ export default function GroupDetailPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [group, setGroup] = useState<GroupDto | null>(null);
   const [members, setMembers] = useState<UserGroupDto[]>([]);
+  const [events, setEvents] = useState<GroupEventDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAddMembersModal, setShowAddMembersModal] = useState(false);
+  const [showCreateEventModal, setShowCreateEventModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<UserProfileSummaryDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  
+  // Create event form state
+  const [eventForm, setEventForm] = useState<CreateGroupEventDto>({
+    groupID: groupId,
+    title: '',
+    description: '',
+    eventDate: '',
+    endDate: null,
+    location: null,
+    latitude: null,
+    longitude: null,
+    maxParticipants: null,
+  });
+  const [isCreatingEvent, setIsCreatingEvent] = useState(false);
 
   // Auth check
   useEffect(() => {
@@ -37,19 +54,22 @@ export default function GroupDetailPage() {
   useEffect(() => {
     if (isAuthenticated && groupId) {
       loadGroupDetails();
+      setEventForm(prev => ({ ...prev, groupID: groupId }));
     }
   }, [isAuthenticated, groupId]);
 
   const loadGroupDetails = async () => {
     try {
       setIsLoading(true);
-      const [groupData, membersData] = await Promise.all([
+      const [groupData, membersData, eventsData] = await Promise.all([
         groupsApi.getById(groupId),
-        groupsApi.getMembers(groupId)
+        groupsApi.getMembers(groupId),
+        groupEventsApi.getGroupEvents(groupId).catch(() => []) // Load events, but don't fail if error
       ]);
       
       setGroup(groupData);
       setMembers(membersData);
+      setEvents(eventsData);
       
       // Check if current user is admin (first member is admin)
       if (membersData.length > 0 && user?.userId) {
@@ -131,6 +151,73 @@ export default function GroupDetailPage() {
       console.error('Error inviting user:', error);
       showToast(error.message || 'Error sending invitation', 'error');
     }
+  };
+
+  const handleCreateEvent = async () => {
+    if (!eventForm.title.trim() || !eventForm.eventDate) {
+      showToast('Please fill in all required fields', 'error');
+      return;
+    }
+
+    try {
+      setIsCreatingEvent(true);
+      await groupEventsApi.createEvent({
+        ...eventForm,
+        groupID: groupId,
+      });
+      showToast('Event created successfully', 'success');
+      setShowCreateEventModal(false);
+      setEventForm({
+        groupID: groupId,
+        title: '',
+        description: '',
+        eventDate: '',
+        endDate: null,
+        location: null,
+        latitude: null,
+        longitude: null,
+        maxParticipants: null,
+      });
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error creating event:', error);
+      showToast(error.message || 'Error creating event', 'error');
+    } finally {
+      setIsCreatingEvent(false);
+    }
+  };
+
+  const handleJoinEvent = async (eventId: number) => {
+    try {
+      await groupEventsApi.joinEvent(eventId);
+      showToast('Successfully joined the event', 'success');
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error joining event:', error);
+      showToast(error.message || 'Error joining event', 'error');
+    }
+  };
+
+  const handleLeaveEvent = async (eventId: number) => {
+    try {
+      await groupEventsApi.leaveEvent(eventId);
+      showToast('Successfully left the event', 'success');
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error leaving event:', error);
+      showToast(error.message || 'Error leaving event', 'error');
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   const isMember = members.some(m => m.userID === user?.userId);
@@ -259,6 +346,98 @@ export default function GroupDetailPage() {
                 >
                   Join Group
                 </button>
+              )}
+            </div>
+
+            {/* Events Section */}
+            <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-6 mb-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-2xl font-bold text-[#1C4633]">Events ({events.length})</h2>
+                {isMember && (
+                  <button
+                    onClick={() => setShowCreateEventModal(true)}
+                    className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-colors font-medium flex items-center gap-2"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    Create Event
+                  </button>
+                )}
+              </div>
+              
+              {events.length === 0 ? (
+                <p className="text-gray-600">No events scheduled yet.</p>
+              ) : (
+                <div className="space-y-4">
+                  {events.map((event) => (
+                    <div
+                      key={event.groupEventID}
+                      className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="flex-1">
+                          <h3 className="text-xl font-semibold text-[#1C4633] mb-1">{event.title}</h3>
+                          {event.description && (
+                            <p className="text-gray-600 mb-2">{event.description}</p>
+                          )}
+                          <div className="space-y-1 text-sm text-gray-600">
+                            <div className="flex items-center gap-2">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              </svg>
+                              <span>{formatDate(event.eventDate)}</span>
+                              {event.endDate && (
+                                <span> - {formatDate(event.endDate)}</span>
+                              )}
+                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-2">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                <span>{event.location}</span>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                              </svg>
+                              <span>
+                                {event.currentParticipants}
+                                {event.maxParticipants ? ` / ${event.maxParticipants}` : ''} participants
+                              </span>
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              Created by {event.createdByUserName}
+                            </div>
+                          </div>
+                        </div>
+                        {isMember && (
+                          <div className="ml-4">
+                            {event.isUserParticipating ? (
+                              <button
+                                onClick={() => handleLeaveEvent(event.groupEventID)}
+                                className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium"
+                              >
+                                Leave
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleJoinEvent(event.groupEventID)}
+                                disabled={event.maxParticipants !== null && event.currentParticipants >= event.maxParticipants}
+                                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                              >
+                                Join
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -393,6 +572,152 @@ export default function GroupDetailPage() {
                     {searchQuery.trim().length >= 1 && searchResults.length === 0 && !isSearching && (
                       <p className="text-gray-500 text-center py-4">No users found. Try a different search term.</p>
                     )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Create Event Modal */}
+            {showCreateEventModal && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <div className="flex justify-between items-center mb-4">
+                      <h2 className="text-2xl font-bold text-[#1C4633]">Create Event</h2>
+                      <button
+                        onClick={() => {
+                          setShowCreateEventModal(false);
+                          setEventForm({
+                            groupID: groupId,
+                            title: '',
+                            description: '',
+                            eventDate: '',
+                            endDate: null,
+                            location: null,
+                            latitude: null,
+                            longitude: null,
+                            maxParticipants: null,
+                          });
+                        }}
+                        className="text-gray-500 hover:text-gray-700"
+                      >
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Title <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={eventForm.title}
+                          onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                          placeholder="Event title"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Description
+                        </label>
+                        <textarea
+                          value={eventForm.description}
+                          onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+                          placeholder="Event description"
+                          rows={4}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            Event Date <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="datetime-local"
+                            value={eventForm.eventDate}
+                            onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            End Date (Optional)
+                          </label>
+                          <input
+                            type="datetime-local"
+                            value={eventForm.endDate || ''}
+                            onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value || null })}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Location
+                        </label>
+                        <input
+                          type="text"
+                          value={eventForm.location || ''}
+                          onChange={(e) => setEventForm({ ...eventForm, location: e.target.value || null })}
+                          placeholder="Event location"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Max Participants (Optional)
+                        </label>
+                        <input
+                          type="number"
+                          value={eventForm.maxParticipants || ''}
+                          onChange={(e) => setEventForm({ ...eventForm, maxParticipants: e.target.value ? parseInt(e.target.value) : null })}
+                          placeholder="Leave empty for unlimited"
+                          min="1"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                        />
+                      </div>
+
+                      <div className="flex gap-4 pt-4">
+                        <button
+                          onClick={handleCreateEvent}
+                          disabled={isCreatingEvent}
+                          className="flex-1 px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                        >
+                          {isCreatingEvent ? 'Creating...' : 'Create Event'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setShowCreateEventModal(false);
+                            setEventForm({
+                              groupID: groupId,
+                              title: '',
+                              description: '',
+                              eventDate: '',
+                              endDate: null,
+                              location: null,
+                              latitude: null,
+                              longitude: null,
+                              maxParticipants: null,
+                            });
+                          }}
+                          className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

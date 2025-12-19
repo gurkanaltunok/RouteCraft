@@ -1,34 +1,34 @@
 namespace RouteCraft.Domain.Entities;
 
 /// <summary>
-/// Grup chat katılımcıları
+/// Group chat participants
 /// </summary>
 public class GroupChatParticipant
 {
     public int GroupChatParticipantID { get; set; }
     
     /// <summary>
-    /// Grup chat ID
+    /// Group chat ID
     /// </summary>
     public int GroupChatID { get; set; }
     
     /// <summary>
-    /// Kullanıcı ID
+    /// User ID
     /// </summary>
     public string UserId { get; set; } = string.Empty;
     
     /// <summary>
-    /// Katılım tarihi
+    /// Join date
     /// </summary>
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
     
     /// <summary>
-    /// Son okuma tarihi
+    /// Last read date
     /// </summary>
     public DateTime? LastReadAt { get; set; }
     
     /// <summary>
-    /// Ayrıldı mı?
+    /// Has left?
     /// </summary>
     public bool HasLeft { get; set; } = false;
     

@@ -34,7 +34,7 @@ export default function MyRoutesPage() {
     }
   }, [isAuthenticated, authLoading, router]);
 
-  // Kullanıcının rotalarını yükle
+  // Load user's routes
   useEffect(() => {
     if (isAuthenticated && user?.userId) {
       loadMyRoutes();

@@ -23,8 +23,8 @@ public class AppUser : IdentityUser
     public ICollection<GroupComment> GroupComments { get; set; } = new List<GroupComment>();
     
     // Follow relationships
-    public ICollection<UserFollow> Followers { get; set; } = new List<UserFollow>(); // Beni takip edenler
-    public ICollection<UserFollow> Following { get; set; } = new List<UserFollow>(); // Benim takip ettiklerim
+    public ICollection<UserFollow> Followers { get; set; } = new List<UserFollow>(); // Users following me
+    public ICollection<UserFollow> Following { get; set; } = new List<UserFollow>(); // Users I follow
     
     // Chat relationships
     public ICollection<ChatMessage> SentMessages { get; set; } = new List<ChatMessage>();

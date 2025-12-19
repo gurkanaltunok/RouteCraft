@@ -13,5 +13,6 @@ public class Group
     public ICollection<UserGroup> Members { get; set; } = new List<UserGroup>();
     public ICollection<GroupComment> Comments { get; set; } = new List<GroupComment>();
     public ICollection<GroupChat> GroupChats { get; set; } = new List<GroupChat>();
+    public ICollection<GroupEvent> Events { get; set; } = new List<GroupEvent>();
 }
 

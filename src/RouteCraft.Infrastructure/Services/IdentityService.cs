@@ -49,7 +49,7 @@ public class IdentityService : IIdentityService
             throw new Exception($"Registration failed: {errors}");
         }
 
-        return GenerateAuthResponse(user);
+        return await GenerateAuthResponseAsync(user);
     }
 
     public async Task<AuthResponseDto> LoginAsync(LoginDto request)
@@ -66,10 +66,10 @@ public class IdentityService : IIdentityService
             throw new Exception("Invalid email or password.");
         }
 
-        return GenerateAuthResponse(user);
+        return await GenerateAuthResponseAsync(user);
     }
 
-    private AuthResponseDto GenerateAuthResponse(AppUser user)
+    private async Task<AuthResponseDto> GenerateAuthResponseAsync(AppUser user)
     {
         var tokenHandler = new JwtSecurityTokenHandler();
         var key = Encoding.UTF8.GetBytes(_jwtSettings.SecretKey);
@@ -80,9 +80,15 @@ public class IdentityService : IIdentityService
             new(JwtRegisteredClaimNames.Sub, user.Id),
             new(JwtRegisteredClaimNames.Email, user.Email!),
             new(ClaimTypes.NameIdentifier, user.Id),
-             // Add UserName claim
             new(ClaimTypes.Name, user.UserName!)
         };
+
+        // Add role claims
+        var roles = await _userManager.GetRolesAsync(user);
+        foreach (var role in roles)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {

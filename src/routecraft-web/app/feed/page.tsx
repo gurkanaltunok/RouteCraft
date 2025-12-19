@@ -42,7 +42,7 @@ export default function FeedPage() {
       }
     } catch (error) {
       console.error('Error loading feed:', error);
-      showToast('Feed yüklenirken bir hata oluştu', 'error');
+      showToast('An error occurred while loading feed', 'error');
     } finally {
       setIsLoading(false);
     }

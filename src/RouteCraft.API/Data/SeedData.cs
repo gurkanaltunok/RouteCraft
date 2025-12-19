@@ -7,9 +7,9 @@ namespace RouteCraft.API.Data;
 
 public static class SeedData
 {
-    public static async Task SeedAdminUser(UserManager<AppUser> userManager)
+    public static async Task SeedAdminUser(UserManager<AppUser> userManager, RoleManager<Role> roleManager)
     {
-        // Admin kullanıcısı var mı kontrol et
+        // Check if admin user exists
         var adminEmail = "admin@routecraft.com";
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
 
@@ -23,20 +23,36 @@ public static class SeedData
                 IsActive = true
             };
 
-            // Şifre: Admin123! (kurallara uygun: 8+ karakter, büyük/küçük harf, rakam, özel karakter)
-            // Not: 123456 şifre kurallarına uymuyor, bu yüzden Admin123! kullanıyoruz
+            // Password: Admin123! (meets requirements: 8+ characters, uppercase/lowercase, number, special character)
+            // Note: 123456 doesn't meet password requirements, so we use Admin123!
             var result = await userManager.CreateAsync(adminUser, "Admin123!");
 
             if (result.Succeeded)
             {
-                Console.WriteLine("Admin kullanıcısı oluşturuldu!");
+                // Create Admin role if it doesn't exist
+                var roleExists = await roleManager.RoleExistsAsync("Admin");
+                if (!roleExists)
+                {
+                    await roleManager.CreateAsync(new Role { Name = "Admin" });
+                    Console.WriteLine("Admin role created!");
+                }
+                
+                // Add user to Admin role
+                var adminRoles = await userManager.GetRolesAsync(adminUser);
+                if (!adminRoles.Contains("Admin"))
+                {
+                    await userManager.AddToRoleAsync(adminUser, "Admin");
+                    Console.WriteLine("Admin user added to Admin role!");
+                }
+                
+                Console.WriteLine("Admin user created!");
                 Console.WriteLine($"Email: {adminEmail}");
-                Console.WriteLine($"Kullanıcı Adı: admin");
-                Console.WriteLine($"Şifre: Admin123!");
+                Console.WriteLine($"Username: admin");
+                Console.WriteLine($"Password: Admin123!");
             }
             else
             {
-                Console.WriteLine("Admin kullanıcısı oluşturulurken hata:");
+                Console.WriteLine("Error creating admin user:");
                 foreach (var error in result.Errors)
                 {
                     Console.WriteLine($"- {error.Description}");
@@ -45,10 +61,26 @@ public static class SeedData
         }
         else
         {
-            Console.WriteLine("Admin kullanıcısı zaten mevcut.");
+            Console.WriteLine("Admin user already exists.");
+            
+            // Ensure Admin role exists
+            var roleExists = await roleManager.RoleExistsAsync("Admin");
+            if (!roleExists)
+            {
+                await roleManager.CreateAsync(new Role { Name = "Admin" });
+                Console.WriteLine("Admin role created!");
+            }
+            
+            // Ensure admin user has Admin role
+            var adminRoles = await userManager.GetRolesAsync(adminUser);
+            if (!adminRoles.Contains("Admin"))
+            {
+                await userManager.AddToRoleAsync(adminUser, "Admin");
+                Console.WriteLine("Admin user added to Admin role!");
+            }
         }
 
-        // Anonymous kullanıcı oluştur (giriş yapmadan rota oluşturmak için)
+        // Create anonymous user (for creating routes without logging in)
         var anonymousUser = await userManager.FindByNameAsync("anonymous");
         if (anonymousUser == null)
         {
@@ -60,20 +92,56 @@ public static class SeedData
                 IsActive = true
             };
 
-            // Anonymous kullanıcı için rastgele bir şifre (kullanılmayacak)
+            // Random password for anonymous user (will not be used)
             var anonymousResult = await userManager.CreateAsync(anonymousUser, "Anonymous123!@#");
             if (anonymousResult.Succeeded)
             {
-                Console.WriteLine("Anonymous kullanıcısı oluşturuldu!");
+                Console.WriteLine("Anonymous user created!");
             }
         }
+    }
+
+    public static async Task SeedActivityTypes(ApplicationDbContext context)
+    {
+        var activityTypes = new[]
+        {
+            new { Name = "Hiking", Description = "Hiking and trekking activities" },
+            new { Name = "Cycling", Description = "Cycling and biking activities" },
+            new { Name = "Running", Description = "Running and jogging activities" },
+            new { Name = "Camping", Description = "Camping and outdoor activities" },
+            new { Name = "Photography", Description = "Photography and nature photography" },
+            new { Name = "Bird Watching", Description = "Bird watching and wildlife observation" },
+            new { Name = "Mountain Climbing", Description = "Mountain climbing and mountaineering" },
+            new { Name = "Water Sports", Description = "Water sports and aquatic activities" },
+            new { Name = "Winter Sports", Description = "Winter sports and snow activities" },
+            new { Name = "Other", Description = "Other outdoor activities" }
+        };
+
+        foreach (var activityTypeData in activityTypes)
+        {
+            var existingType = await context.ActivityTypes
+                .FirstOrDefaultAsync(at => at.Name == activityTypeData.Name);
+
+            if (existingType == null)
+            {
+                var activityType = new ActivityType
+                {
+                    Name = activityTypeData.Name,
+                    Description = activityTypeData.Description
+                };
+                context.ActivityTypes.Add(activityType);
+                Console.WriteLine($"Activity type created: {activityTypeData.Name}");
+            }
+        }
+
+        await context.SaveChangesAsync();
     }
 
     public static async Task SeedTestUsersAndGroup(
         UserManager<AppUser> userManager,
         ApplicationDbContext context)
     {
-        // 3 test kullanıcısı oluştur
+        // Create 3 test users
         var users = new[]
         {
             new { UserName = "alicanaltun", Email = "alicanaltun@routecraft.com", Password = "Alican123!" },
@@ -99,12 +167,12 @@ public static class SeedData
                 var result = await userManager.CreateAsync(user, userData.Password);
                 if (result.Succeeded)
                 {
-                    Console.WriteLine($"Kullanıcı oluşturuldu: {userData.UserName}");
+                    Console.WriteLine($"User created: {userData.UserName}");
                     createdUsers.Add(user);
                 }
                 else
                 {
-                    Console.WriteLine($"Kullanıcı oluşturulamadı: {userData.UserName}");
+                    Console.WriteLine($"Failed to create user: {userData.UserName}");
                     foreach (var error in result.Errors)
                     {
                         Console.WriteLine($"- {error.Description}");
@@ -113,13 +181,13 @@ public static class SeedData
             }
             else
             {
-                Console.WriteLine($"Kullanıcı zaten mevcut: {userData.UserName}");
+                Console.WriteLine($"User already exists: {userData.UserName}");
                 createdUsers.Add(existingUser);
             }
         }
 
-        // ActivityType kontrolü ve oluşturma
-        var activityType = await context.ActivityTypes.FirstOrDefaultAsync();
+        // Get or create ActivityType for test group
+        var activityType = await context.ActivityTypes.FirstOrDefaultAsync(at => at.Name == "Hiking");
         if (activityType == null)
         {
             activityType = new ActivityType
@@ -133,13 +201,13 @@ public static class SeedData
 
         // Create group
         var existingGroup = await context.Groups
-            .FirstOrDefaultAsync(g => g.Name == "cilgindagcilar");
+            .FirstOrDefaultAsync(g => g.Name == "crazyhikers");
 
         if (existingGroup == null)
         {
             var group = new Group
             {
-                Name = "cilgindagcilar",
+                Name = "crazyhikers",
                 Description = "Crazy mountaineers group",
                 ActivityTypeID = activityType.ActivityTypeID,
                 IsDeleted = false
@@ -276,7 +344,7 @@ public static class SeedData
                     // Add example message to group chat
                     var groupChatMessage = new ChatMessage
                     {
-                        Content = "selam dagcilar",
+                        Content = "Hello hikers",
                         SenderId = alican.Id,
                         GroupChatId = groupChat.GroupChatID,
                         SentAt = DateTime.UtcNow,
@@ -285,7 +353,7 @@ public static class SeedData
                     };
                     context.ChatMessages.Add(groupChatMessage);
                     await context.SaveChangesAsync();
-                    Console.WriteLine("Example message added to group chat: 'selam dagcilar'");
+                    Console.WriteLine("Example message added to group chat: 'Hello hikers'");
                 }
                 else
                 {
@@ -315,13 +383,13 @@ public static class SeedData
                     // Add example message if it doesn't exist
                     var existingMessage = await context.ChatMessages
                         .FirstOrDefaultAsync(m => m.GroupChatId == existingGroupChat.GroupChatID && 
-                                                  m.Content == "selam dagcilar" && 
+                                                  m.Content == "Hello hikers" && 
                                                   !m.IsDeleted);
                     if (existingMessage == null)
                     {
                         var groupChatMessage = new ChatMessage
                         {
-                            Content = "selam dagcilar",
+                            Content = "Hello hikers",
                             SenderId = alican.Id,
                             GroupChatId = existingGroupChat.GroupChatID,
                             SentAt = DateTime.UtcNow,
@@ -330,7 +398,7 @@ public static class SeedData
                         };
                         context.ChatMessages.Add(groupChatMessage);
                         await context.SaveChangesAsync();
-                        Console.WriteLine("Example message added to existing group chat: 'selam dagcilar'");
+                        Console.WriteLine("Example message added to existing group chat: 'Hello hikers'");
                     }
                 }
 
@@ -358,7 +426,7 @@ public static class SeedData
                     // Add example message
                     var privateMessage1 = new ChatMessage
                     {
-                        Content = "merhaba",
+                        Content = "Hello",
                         SenderId = alican.Id,
                         PrivateChatId = privateChat1.PrivateChatID,
                         SentAt = DateTime.UtcNow,
@@ -367,20 +435,20 @@ public static class SeedData
                     };
                     context.ChatMessages.Add(privateMessage1);
                     await context.SaveChangesAsync();
-                    Console.WriteLine($"Example message added to private chat: 'merhaba'");
+                    Console.WriteLine($"Example message added to private chat: 'Hello'");
                 }
                 else
                 {
                     // Add example message if it doesn't exist
                     var existingPrivateMessage1 = await context.ChatMessages
                         .FirstOrDefaultAsync(m => m.PrivateChatId == privateChat1.PrivateChatID && 
-                                                  m.Content == "merhaba" && 
+                                                  m.Content == "Hello" && 
                                                   !m.IsDeleted);
                     if (existingPrivateMessage1 == null)
                     {
                         var privateMessage1 = new ChatMessage
                         {
-                            Content = "merhaba",
+                            Content = "Hello",
                             SenderId = alican.Id,
                             PrivateChatId = privateChat1.PrivateChatID,
                             SentAt = DateTime.UtcNow,
@@ -389,7 +457,7 @@ public static class SeedData
                         };
                         context.ChatMessages.Add(privateMessage1);
                         await context.SaveChangesAsync();
-                        Console.WriteLine($"Example message added to existing private chat: 'merhaba'");
+                        Console.WriteLine($"Example message added to existing private chat: 'Hello'");
                     }
                 }
 
@@ -416,7 +484,7 @@ public static class SeedData
                     // Add example message
                     var privateMessage2 = new ChatMessage
                     {
-                        Content = "merhaba",
+                        Content = "Hello",
                         SenderId = alican.Id,
                         PrivateChatId = privateChat2.PrivateChatID,
                         SentAt = DateTime.UtcNow,
@@ -425,20 +493,20 @@ public static class SeedData
                     };
                     context.ChatMessages.Add(privateMessage2);
                     await context.SaveChangesAsync();
-                    Console.WriteLine($"Example message added to private chat: 'merhaba'");
+                    Console.WriteLine($"Example message added to private chat: 'Hello'");
                 }
                 else
                 {
                     // Add example message if it doesn't exist
                     var existingPrivateMessage2 = await context.ChatMessages
                         .FirstOrDefaultAsync(m => m.PrivateChatId == privateChat2.PrivateChatID && 
-                                                  m.Content == "merhaba" && 
+                                                  m.Content == "Hello" && 
                                                   !m.IsDeleted);
                     if (existingPrivateMessage2 == null)
                     {
                         var privateMessage2 = new ChatMessage
                         {
-                            Content = "merhaba",
+                            Content = "Hello",
                             SenderId = alican.Id,
                             PrivateChatId = privateChat2.PrivateChatID,
                             SentAt = DateTime.UtcNow,
@@ -447,7 +515,7 @@ public static class SeedData
                         };
                         context.ChatMessages.Add(privateMessage2);
                         await context.SaveChangesAsync();
-                        Console.WriteLine($"Example message added to existing private chat: 'merhaba'");
+                        Console.WriteLine($"Example message added to existing private chat: 'Hello'");
                     }
                 }
             }

@@ -188,7 +188,7 @@ class ApiClient {
           if (errorData.details) {
             errorMessage += `\n\nDetay: ${errorData.details}`;
           } else if (errorData.innerException) {
-            errorMessage += `\n\nİç Hata: ${errorData.innerException}`;
+            errorMessage += `\n\nInternal Error: ${errorData.innerException}`;
           }
         }
       } catch (parseError) {

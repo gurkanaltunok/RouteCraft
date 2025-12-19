@@ -111,9 +111,9 @@ export default function StarRating({
     } catch (err: any) {
       console.error('Error submitting rating:', err);
       if (err.message?.includes('Failed to connect')) {
-        setError('Backend bağlantı hatası. Lütfen backend\'in çalıştığından emin olun.');
+        setError('Backend connection error. Please ensure the backend is running.');
       } else {
-        setError(err.message || 'Puan verilirken hata oluştu.');
+        setError(err.message || 'An error occurred while rating.');
       }
     } finally {
       setIsSubmitting(false);
@@ -153,7 +153,7 @@ export default function StarRating({
       }
     } catch (err: any) {
       console.error('Error deleting rating:', err);
-      setError(err.message || 'Puan silinirken hata oluştu.');
+      setError(err.message || 'An error occurred while deleting rating.');
     } finally {
       setIsSubmitting(false);
     }
@@ -222,7 +222,7 @@ export default function StarRating({
             disabled={isSubmitting}
             className="text-red-600 hover:text-red-800 underline disabled:opacity-50"
           >
-            Sil
+            Delete
           </button>
         </div>
       )}

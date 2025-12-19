@@ -54,7 +54,7 @@ public class AuthService : IAuthService
             return null;
         }
 
-        var token = GenerateJwtToken(user);
+        var token = await GenerateJwtTokenAsync(user);
         var expiresAt = DateTime.UtcNow.AddHours(24); // Token valid for 24 hours
 
         return new LoginResponse
@@ -237,7 +237,7 @@ public class AuthService : IAuthService
         return random.Next(100000, 999999).ToString(); // 6-digit code
     }
 
-    private string GenerateJwtToken(AppUser user)
+    private async Task<string> GenerateJwtTokenAsync(AppUser user)
     {
         // Use the same JwtSettings instance that validation uses (from IOptions)
         var secretKey = _jwtSettings.SecretKey;
@@ -248,7 +248,7 @@ public class AuthService : IAuthService
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id),
             new Claim(System.Security.Claims.ClaimTypes.NameIdentifier, user.Id),
@@ -256,6 +256,13 @@ public class AuthService : IAuthService
             new Claim(JwtRegisteredClaimNames.UniqueName, user.UserName ?? string.Empty),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        // Add role claims
+        var roles = await _userManager.GetRolesAsync(user);
+        foreach (var role in roles)
+        {
+            claims.Add(new Claim(System.Security.Claims.ClaimTypes.Role, role));
+        }
 
         var token = new JwtSecurityToken(
             issuer: issuer,
@@ -268,8 +275,8 @@ public class AuthService : IAuthService
         var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
         
         // Log token details for debugging
-        _logger?.LogInformation("Generated JWT Token - Issuer: {Issuer}, Audience: {Audience}, Expires: {Expires}, UserId: {UserId}",
-            issuer, audience, DateTime.UtcNow.AddMinutes(expiryMinutes), user.Id);
+        _logger?.LogInformation("Generated JWT Token - Issuer: {Issuer}, Audience: {Audience}, Expires: {Expires}, UserId: {UserId}, Roles: {Roles}",
+            issuer, audience, DateTime.UtcNow.AddMinutes(expiryMinutes), user.Id, string.Join(", ", roles));
         
         return tokenString;
     }
