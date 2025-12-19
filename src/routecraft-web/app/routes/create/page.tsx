@@ -42,7 +42,7 @@ interface RouteInfo {
 
 const difficultyColors: { [key: number]: string } = {
   1: '#10B981', // Easy - Green
-  2: '#F59E0B', // Medium - Orange
+  2: '#FCD34D', // Medium - Yellow
   3: '#EF4444', // Hard - Red
 };
 
@@ -96,45 +96,46 @@ function SortableStopItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`p-3 bg-[#F4F4F2] rounded-lg border border-[#1C4633]/20 ${
-        isDragging ? 'shadow-lg' : ''
+      className={`p-4 bg-[#F4F4F2] rounded-xl border border-[#1C4633]/10 hover:border-[#1C4633]/20 transition-all ${
+        isDragging ? 'shadow-lg border-[#1C4633]/30' : ''
       }`}
     >
-      <div className="flex items-center justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {/* Drag Handle - Vertically Centered */}
-          <div className="flex items-center justify-center self-stretch -ml-1">
-            <div
-              {...attributes}
-              {...listeners}
-              className="cursor-grab active:cursor-grabbing p-2.5 hover:bg-gray-100 active:bg-gray-200 rounded transition-all flex items-center justify-center"
-              title="Drag to reorder"
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          {/* Drag Handle */}
+          <div
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing p-2 hover:bg-white/50 active:bg-white rounded-lg transition-all flex items-center justify-center flex-shrink-0"
+            title="Drag to reorder"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 16 16"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="text-gray-400"
             >
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 16 16"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                className="text-gray-600"
-              >
-                <circle cx="4" cy="4" r="1.5" fill="currentColor" />
-                <circle cx="12" cy="4" r="1.5" fill="currentColor" />
-                <circle cx="4" cy="8" r="1.5" fill="currentColor" />
-                <circle cx="12" cy="8" r="1.5" fill="currentColor" />
-                <circle cx="4" cy="12" r="1.5" fill="currentColor" />
-                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-              </svg>
-            </div>
+              <circle cx="4" cy="4" r="1.5" fill="currentColor" />
+              <circle cx="12" cy="4" r="1.5" fill="currentColor" />
+              <circle cx="4" cy="8" r="1.5" fill="currentColor" />
+              <circle cx="12" cy="8" r="1.5" fill="currentColor" />
+              <circle cx="4" cy="12" r="1.5" fill="currentColor" />
+              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+            </svg>
           </div>
           
-          <div className="w-6 h-6 bg-[#DA922B] rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+          <div className="w-10 h-10 bg-[#DA922B] rounded-xl flex items-center justify-center text-white text-sm font-bold flex-shrink-0 shadow-md">
             {index + 1}
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-semibold text-[#1C4633] text-sm">{stop.name}</h4>
+            <p className="text-xs text-gray-500 mt-0.5">{stop.address}</p>
             {stop.category && (
-              <p className="text-xs text-gray-500">{stop.category}</p>
+              <div className="text-xs text-gray-500 mt-1.5 px-2 py-0.5 bg-gray-100 rounded-md inline-block capitalize">
+                {stop.category}
+              </div>
             )}
           </div>
         </div>
@@ -142,12 +143,12 @@ function SortableStopItem({
           <button
             onClick={() => onMoveUp(stop.id)}
             disabled={!canMoveUp}
-            className="p-1.5 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="p-2 bg-white border border-[#1C4633]/20 rounded-lg hover:bg-[#1C4633]/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             title="Move up"
           >
             <svg
-              width="12"
-              height="12"
+              width="14"
+              height="14"
               viewBox="0 0 12 12"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -162,12 +163,12 @@ function SortableStopItem({
           <button
             onClick={() => onMoveDown(stop.id)}
             disabled={!canMoveDown}
-            className="p-1.5 text-xs bg-white border border-[#1C4633]/30 rounded hover:bg-[#1C4633]/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            className="p-2 bg-white border border-[#1C4633]/20 rounded-lg hover:bg-[#1C4633]/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             title="Move down"
           >
             <svg
-              width="12"
-              height="12"
+              width="14"
+              height="14"
               viewBox="0 0 12 12"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -181,7 +182,7 @@ function SortableStopItem({
           </button>
           <button
             onClick={() => onRemove(stop.id)}
-            className="p-1 text-red-600 hover:text-red-700 hover:bg-red-50 rounded transition-colors flex items-center justify-center"
+            className="p-2 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
             title="Remove stop"
           >
             <svg
@@ -201,7 +202,6 @@ function SortableStopItem({
           </button>
         </div>
       </div>
-      <p className="text-xs text-gray-600 ml-8">{stop.address}</p>
     </div>
   );
 }
@@ -212,6 +212,7 @@ function CreateRoutePageContent() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const mapRef = useRef<any>(null);
   const [isMounted, setIsMounted] = useState(false);
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [locationRequested, setLocationRequested] = useState(false);
 
   // DnD Kit sensors
@@ -246,6 +247,46 @@ function CreateRoutePageContent() {
 
   // User location state
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  // Zoom controls
+  const handleZoomIn = () => {
+    setViewState((prev) => ({
+      ...prev,
+      zoom: Math.min(prev.zoom + 1, 22),
+      transitionDuration: 300,
+    }));
+  };
+
+  const handleZoomOut = () => {
+    setViewState((prev) => ({
+      ...prev,
+      zoom: Math.max(prev.zoom - 1, 0),
+      transitionDuration: 300,
+    }));
+  };
+
+  const handleCenterMap = () => {
+    if (userLocation) {
+      setViewState((prev) => ({
+        ...prev,
+        longitude: userLocation.longitude,
+        latitude: userLocation.latitude,
+        zoom: 14,
+        transitionDuration: 300,
+      }));
+    } else if (stops.length > 0) {
+      // Center on stops
+      const avgLat = stops.reduce((sum, stop) => sum + stop.latitude, 0) / stops.length;
+      const avgLng = stops.reduce((sum, stop) => sum + stop.longitude, 0) / stops.length;
+      setViewState((prev) => ({
+        ...prev,
+        longitude: avgLng,
+        latitude: avgLat,
+        zoom: 13,
+        transitionDuration: 300,
+      }));
+    }
+  };
   
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -285,11 +326,13 @@ function CreateRoutePageContent() {
         (position) => {
           const { latitude, longitude } = position.coords;
           setUserLocation({ latitude, longitude });
-          setViewState({
+          setViewState((prev) => ({
+            ...prev,
             longitude,
             latitude,
             zoom: 12,
-          });
+            transitionDuration: 300,
+          }));
         },
         (error) => {
           console.warn('Error getting user location:', error.message);
@@ -672,112 +715,99 @@ function CreateRoutePageContent() {
 
         <main className="flex-1 lg:ml-64 transition-all duration-300 flex flex-col">
           {/* Top Form Bar */}
-          <div className="bg-white border-b border-[#1C4633]/20 p-4 shadow-sm">
-            <div className="max-w-7xl mx-auto">
-              <h2 className="text-xl font-bold text-[#1C4633] mb-4">Create New Trip</h2>
-              
+          <div className="bg-white border-b border-[#1C4633]/10 p-6 shadow-sm">
+            <div className="w-full">
               {error && (
-                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                <div className="mb-4 p-3 bg-red-50 border-l-4 border-red-500 rounded-lg text-red-700 text-sm">
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="flex flex-wrap gap-4 items-end">
-                {/* Title */}
-                <div className="flex-1 min-w-[200px]">
-                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
-                    Title *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-3 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900"
-                    placeholder="Enter trip title"
-                    required
-                  />
-                </div>
+              <form onSubmit={handleSubmit}>
+                <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+                  {/* Title */}
+                  <div className="w-full md:w-auto md:min-w-[300px] md:max-w-[400px]">
+                    <label className="block text-sm font-semibold text-[#1C4633] mb-2">
+                      Title *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      className="w-full px-4 py-3 bg-[#F4F4F2] border border-[#1C4633]/20 rounded-xl focus:ring-2 focus:ring-[#1C4633]/30 focus:border-[#1C4633] outline-none text-gray-900 transition-all placeholder:text-gray-400"
+                      placeholder="Enter trip title"
+                      required
+                    />
+                  </div>
 
-                {/* Description */}
-                <div className="flex-1 min-w-[200px]">
-                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
-                    Description
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full px-3 py-2 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900"
-                    placeholder="Describe your trip..."
-                  />
-                </div>
+                  {/* Difficulty and Save Button */}
+                  <div className="flex items-end gap-3 md:ml-auto">
+                    {/* Difficulty */}
+                    <div>
+                      <label className="block text-sm font-semibold text-[#1C4633] mb-2">
+                        Difficulty
+                      </label>
+                      <div className="flex gap-2">
+                        {difficultyOptions.map((option) => {
+                          const isSelected = formData.difficulty === option.value;
+                          const bgColor = difficultyColors[option.value];
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, difficulty: option.value })}
+                              className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
+                                isSelected
+                                  ? 'shadow-lg scale-105 border-2 border-gray-500'
+                                  : 'hover:scale-105 border-2 border-transparent opacity-60 hover:opacity-80'
+                              }`}
+                              style={{
+                                backgroundColor: bgColor,
+                                color: 'white',
+                              }}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {/* Route Type */}
-                <div className="min-w-[120px]">
-                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
-                    Type
-                  </label>
-                  <select
-                    value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: parseInt(e.target.value) })}
-                    className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
-                  >
-                    {routeTypeOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Difficulty */}
-                <div className="min-w-[120px]">
-                  <label className="block text-sm font-medium text-[#1C4633] mb-1">
-                    Difficulty
-                  </label>
-                  <select
-                    value={formData.difficulty}
-                    onChange={(e) => setFormData({ ...formData, difficulty: parseInt(e.target.value) })}
-                    className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none text-gray-900 bg-white"
-                  >
-                    {difficultyOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    {/* Submit Button */}
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || stops.length < 2}
+                      className="px-6 py-2.5 bg-[#DA922B] text-white rounded-xl hover:bg-[#DA922B]/90 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-semibold shadow-md hover:shadow-lg disabled:hover:shadow-md whitespace-nowrap"
+                    >
+                      {isSubmitting ? 'Saving...' : 'Save Trip'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Route Info Display */}
                 {currentRouteInfo && (
-                  <div className="flex items-center gap-4 text-sm">
-                    <div>
-                      <span className="text-gray-600">Distance: </span>
-                      <span className="font-medium text-[#1C4633]">
+                  <div className="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-[#1C4633]/10">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-[#1C4633]"></div>
+                      <span className="text-sm text-gray-600">Distance:</span>
+                      <span className="text-sm font-semibold text-[#1C4633]">
                         {(currentRouteInfo.distance / 1000).toFixed(2)} km
                       </span>
                     </div>
-                    <div>
-                      <span className="text-gray-600">Duration: </span>
-                      <span className="font-medium text-[#1C4633]">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-[#DA922B]"></div>
+                      <span className="text-sm text-gray-600">Duration:</span>
+                      <span className="text-sm font-semibold text-[#1C4633]">
                         {Math.floor(currentRouteInfo.duration / 60)} min
                       </span>
                     </div>
-                    <div>
-                      <span className="text-gray-600">Stops: </span>
-                      <span className="font-medium text-[#1C4633]">{stops.length}</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-[#1C4633]"></div>
+                      <span className="text-sm text-gray-600">Stops:</span>
+                      <span className="text-sm font-semibold text-[#1C4633]">{stops.length}</span>
                     </div>
                   </div>
                 )}
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={isSubmitting || stops.length < 2}
-                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                >
-                  {isSubmitting ? 'Saving...' : 'Save Trip'}
-                </button>
               </form>
             </div>
           </div>
@@ -833,25 +863,87 @@ function CreateRoutePageContent() {
                 )}
               </Map>
 
+              {/* Vertical Zoom Slider - Right Center */}
+              <div className="absolute right-4 top-1/2 transform -translate-y-1/2 z-10">
+                <div className="bg-white/60 backdrop-blur-md border border-white/20 rounded-lg shadow-lg relative flex items-center justify-center" style={{ height: '150px', width: '24px', padding: '0' }}>
+                  {/* Vertical Slider */}
+                  <input
+                    type="range"
+                    min="0"
+                    max="22"
+                    step="0.1"
+                    value={viewState.zoom}
+                    onChange={(e) => {
+                      setViewState((prev) => ({
+                        ...prev,
+                        zoom: parseFloat(e.target.value),
+                        transitionDuration: 0,
+                      }));
+                    }}
+                    className="zoom-slider-vertical appearance-none cursor-pointer"
+                    title={`Zoom: ${viewState.zoom.toFixed(1)}`}
+                  />
+                </div>
+              </div>
+
+              {/* Zoom Controls - Right Side */}
+              <div className="absolute top-4 right-4 z-10">
+                <div className="bg-white/70 backdrop-blur-md border border-white/20 rounded-lg shadow-lg p-1 flex flex-col gap-1">
+                  <button
+                    onClick={handleZoomIn}
+                    className="w-[36px] h-[36px] rounded flex items-center justify-center hover:bg-white/60 transition-colors"
+                    title="Zoom In"
+                  >
+                    <svg className="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={handleZoomOut}
+                    className="w-[36px] h-[36px] rounded flex items-center justify-center hover:bg-white/60 transition-colors"
+                    title="Zoom Out"
+                  >
+                    <svg className="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 12h-15" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={handleCenterMap}
+                    className="w-[36px] h-[36px] rounded flex items-center justify-center hover:bg-white/60 transition-colors"
+                    title="Center Map"
+                  >
+                    <svg className="w-4 h-4 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
               {/* Search Box */}
               <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 w-full max-w-2xl px-4">
                 <div className="relative">
+                  <div className="absolute left-4 top-1/2 transform -translate-y-1/2 z-10 pointer-events-none">
+                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </div>
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search for cafes, restaurants, historic places..."
-                    className="w-full px-4 py-3 pr-10 bg-white/95 backdrop-blur-sm border border-[#1C4633]/30 rounded-lg shadow-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/40 focus:border-[#1C4633] text-gray-900 placeholder-gray-500 transition-all"
+                    className="w-full pl-12 pr-12 py-3.5 bg-white/95 backdrop-blur-md border border-[#1C4633]/20 rounded-xl shadow-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/30 focus:border-[#1C4633] text-gray-900 placeholder-gray-400 transition-all"
                   />
                   {isSearching && (
-                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#1C4633]"></div>
+                    <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-[#1C4633] border-t-transparent"></div>
                     </div>
                   )}
                   
                   {/* Search Results Dropdown */}
                   {searchResults.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg shadow-xl border border-[#1C4633]/20 max-h-96 overflow-y-auto z-50">
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-[#1C4633]/10 max-h-96 overflow-y-auto z-50">
                       {searchResults.map((feature, index) => {
                         const placeName = feature.text || feature.googlePlace?.name || feature.place_name || 'Unknown Place';
                         const address = feature.googlePlace?.address || feature.place_name || '';
@@ -863,20 +955,20 @@ function CreateRoutePageContent() {
                             key={feature.place_id || feature.id || index}
                             type="button"
                             onClick={() => addPlaceAsStop(feature)}
-                            className="w-full px-4 py-3 text-left hover:bg-[#F4F4F2] transition-colors border-b border-gray-100 last:border-b-0"
+                            className="w-full px-5 py-4 text-left hover:bg-[#F4F4F2] transition-colors border-b border-gray-100 last:border-b-0 first:rounded-t-xl last:rounded-b-xl"
                           >
                             <div className="flex items-start justify-between">
                               <div className="flex-1">
-                                <div className="font-medium text-[#1C4633]">{placeName}</div>
+                                <div className="font-semibold text-[#1C4633]">{placeName}</div>
                                 {address && <div className="text-sm text-gray-600 mt-1">{address}</div>}
                                 {category && (
-                                  <div className="text-xs text-gray-500 mt-1 capitalize">
+                                  <div className="text-xs text-gray-500 mt-1.5 px-2 py-0.5 bg-gray-100 rounded-md inline-block capitalize">
                                     {category}
                                   </div>
                                 )}
                               </div>
                               {rating && (
-                                <div className="flex items-center ml-2 text-sm text-[#DA922B]">
+                                <div className="flex items-center ml-3 text-sm text-[#DA922B] font-semibold">
                                   <span>★</span>
                                   <span className="ml-1">{rating.toFixed(1)}</span>
                                 </div>
@@ -891,25 +983,57 @@ function CreateRoutePageContent() {
               </div>
             </div>
 
-            {/* Right Panel - Stops List */}
-            <div className="w-96 bg-white border-l border-[#1C4633]/20 p-4 overflow-y-auto">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-bold text-[#1C4633]">Trip Stops ({stops.length})</h3>
-                {stops.length > 0 && (
-                  <button
-                    onClick={clearStops}
-                    className="text-sm text-red-600 hover:text-red-700 font-medium"
-                  >
-                    Clear All
-                  </button>
-                )}
+            {/* Right Panel - Description and Stops List */}
+            <div className="w-[500px] bg-white border-l border-[#1C4633]/10 flex flex-col">
+              {/* Description Section */}
+              <div className="p-6 border-b border-[#1C4633]/10">
+                <h3 className="text-xl font-bold text-[#1C4633] mb-4">Description</h3>
+                <textarea
+                  ref={descriptionTextareaRef}
+                  value={formData.description}
+                  onChange={(e) => {
+                    setFormData({ ...formData, description: e.target.value });
+                    // Auto-resize textarea
+                    if (descriptionTextareaRef.current) {
+                      descriptionTextareaRef.current.style.height = 'auto';
+                      descriptionTextareaRef.current.style.height = `${Math.max(100, descriptionTextareaRef.current.scrollHeight)}px`;
+                    }
+                  }}
+                  className="w-full px-4 py-3 bg-[#F4F4F2] border border-[#1C4633]/20 rounded-xl focus:ring-2 focus:ring-[#1C4633]/30 focus:border-[#1C4633] outline-none text-gray-900 transition-all placeholder:text-gray-400 resize-none"
+                  placeholder="Describe your trip..."
+                  rows={4}
+                  style={{
+                    minHeight: '100px',
+                    height: '100px',
+                  }}
+                />
               </div>
 
-              {stops.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <p className="mb-2">No stops added yet</p>
-                  <p className="text-sm">Search for places using the search box above to add stops</p>
+              {/* Stops List */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="text-xl font-bold text-[#1C4633]">Trip Stops</h3>
+                  {stops.length > 0 && (
+                    <button
+                      onClick={clearStops}
+                      className="text-sm text-red-600 hover:text-red-700 font-semibold px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                    >
+                      Clear All
+                    </button>
+                  )}
                 </div>
+
+                {stops.length === 0 ? (
+                  <div className="text-center py-12 text-gray-500">
+                    <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#F4F4F2] flex items-center justify-center">
+                      <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    </div>
+                    <p className="font-medium mb-1">No stops added yet</p>
+                    <p className="text-sm text-gray-400">Search for places using the search box above</p>
+                  </div>
               ) : (
                 <DndContext
                   sensors={sensors}
@@ -937,6 +1061,7 @@ function CreateRoutePageContent() {
                   </SortableContext>
                 </DndContext>
               )}
+              </div>
             </div>
           </div>
         </main>

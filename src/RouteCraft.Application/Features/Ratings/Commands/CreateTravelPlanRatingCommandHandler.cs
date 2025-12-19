@@ -23,7 +23,7 @@ public class CreateTravelPlanRatingCommandHandler : IRequestHandler<CreateTravel
             throw new ArgumentException("Stars must be between 1 and 5.");
         }
 
-        // Check if user already rated this travel plan
+        // Check if user already rated this travel plan (only non-deleted ratings)
         var existingRating = await _context.TravelPlanRatings
             .FirstOrDefaultAsync(r => r.TravelPlanID == request.TravelPlanID 
                                    && r.UserID == request.UserId 
@@ -31,6 +31,7 @@ public class CreateTravelPlanRatingCommandHandler : IRequestHandler<CreateTravel
 
         if (existingRating != null)
         {
+            // If user already has a rating, they should update it instead of creating a new one
             throw new InvalidOperationException("You have already rated this travel plan. Use update instead.");
         }
 
@@ -54,7 +55,54 @@ public class CreateTravelPlanRatingCommandHandler : IRequestHandler<CreateTravel
         };
 
         _context.TravelPlanRatings.Add(rating);
-        await _context.SaveChangesAsync(cancellationToken);
+        
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Check if this is a duplicate key error by examining the exception message
+            // SQL Server error 2601 indicates duplicate key violation on unique index
+            bool isDuplicateKeyError = ex.InnerException?.Message?.Contains("duplicate key") == true ||
+                                       ex.InnerException?.Message?.Contains("2601") == true ||
+                                       ex.Message?.Contains("duplicate key") == true ||
+                                       ex.Message?.Contains("2601") == true;
+            
+            if (isDuplicateKeyError)
+            {
+                // SQL Server duplicate key error (unique constraint violation) - Error 2601
+                // This can happen if two requests come in at the same time (race condition)
+                // Check if rating was actually created by the concurrent request
+                var duplicateCheck = await _context.TravelPlanRatings
+                    .FirstOrDefaultAsync(r => r.TravelPlanID == request.TravelPlanID 
+                                           && r.UserID == request.UserId 
+                                           && !r.IsDeleted, cancellationToken);
+                
+                if (duplicateCheck != null)
+                {
+                    // Rating was created by another concurrent request, return it
+                    await UpdateTravelPlanRatingStats(request.TravelPlanID, cancellationToken);
+                    
+                    var existingRatingWithUser = await _context.TravelPlanRatings
+                        .Include(r => r.User)
+                        .FirstOrDefaultAsync(r => r.RatingID == duplicateCheck.RatingID, cancellationToken);
+
+                    return new TravelPlanRatingDto
+                    {
+                        RatingID = existingRatingWithUser!.RatingID,
+                        Stars = existingRatingWithUser.Stars,
+                        Timestamp = existingRatingWithUser.Timestamp,
+                        UserID = existingRatingWithUser.UserID,
+                        UserName = existingRatingWithUser.User.UserName ?? "Anonim",
+                        TravelPlanID = existingRatingWithUser.TravelPlanID
+                    };
+                }
+            }
+            
+            // If we get here, something else went wrong or it's not a duplicate key error
+            throw new InvalidOperationException("You have already rated this travel plan. Use update instead.");
+        }
 
         // Update travel plan's average rating and total ratings
         await UpdateTravelPlanRatingStats(request.TravelPlanID, cancellationToken);

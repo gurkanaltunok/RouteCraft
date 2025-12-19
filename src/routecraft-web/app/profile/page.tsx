@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi } from '@/lib/api/auth';
 import { userApi, UserProfile } from '@/lib/api/user';
+import { followApi } from '@/lib/api/follow';
 import Header from '../components/Header';
 
 export default function ProfilePage() {

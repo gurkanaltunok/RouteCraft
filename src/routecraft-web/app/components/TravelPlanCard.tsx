@@ -5,6 +5,8 @@ import Link from 'next/link';
 
 interface TravelPlanCardProps {
   travelPlan: TravelPlanDto;
+  showDeleteButton?: boolean;
+  onDelete?: (travelPlanId: number) => void;
 }
 
 const difficultyLabels: Record<number, string> = {
@@ -20,17 +22,46 @@ const routeTypeLabels: Record<number, string> = {
 
 const difficultyColors: Record<number, string> = {
   1: '#10B981',
-  2: '#F59E0B',
+  2: '#FCD34D',
   3: '#EF4444',
 };
 
-export default function TravelPlanCard({ travelPlan }: TravelPlanCardProps) {
+export default function TravelPlanCard({ travelPlan, showDeleteButton = false, onDelete }: TravelPlanCardProps) {
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onDelete) {
+      onDelete(travelPlan.travelPlanID);
+    }
+  };
   // İlk koordinatı al (harita üzerinde gösterilecek)
   const firstCoordinate = travelPlan.routePath?.[0];
 
   return (
     <Link href={`/routes/${travelPlan.travelPlanID}`}>
-      <div className="bg-white rounded-lg border border-[#1C4633]/20 p-4 hover:shadow-lg transition-all duration-200 cursor-pointer group">
+      <div className="bg-white rounded-lg border border-[#1C4633]/20 p-4 hover:shadow-lg transition-all duration-200 cursor-pointer group relative">
+        {/* Delete Button */}
+        {showDeleteButton && onDelete && (
+          <button
+            onClick={handleDeleteClick}
+            className="absolute top-3 right-3 z-10 w-10 h-10 flex items-center justify-center bg-white/90 backdrop-blur-sm rounded-full shadow-md hover:bg-red-50 hover:text-red-600 transition-colors text-gray-600 group/delete"
+            title="Delete route"
+          >
+            <svg
+              className="w-5 h-5 group-hover/delete:scale-110 transition-transform"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+              />
+            </svg>
+          </button>
+        )}
         {/* Harita Preview */}
         <div className="relative w-full h-40 bg-[#F4F4F2] rounded-lg mb-3 overflow-hidden">
           {firstCoordinate ? (

@@ -157,6 +157,7 @@ public class TravelPlansController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<TravelPlanDto>> Update(int id, [FromBody] CreateTravelPlanRequest request)
     {
         try
@@ -183,6 +184,7 @@ public class TravelPlansController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult> Delete(int id)
     {
         try
@@ -190,15 +192,19 @@ public class TravelPlansController : ControllerBase
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             if (string.IsNullOrEmpty(userId))
             {
+                _logger.LogWarning("User ID not found in token claims for Delete endpoint.");
                 return Unauthorized(new { message = "User identity not found." });
             }
 
+            _logger.LogInformation("Delete endpoint called for TravelPlanID: {Id} by UserID: {UserId}", id, userId);
             var result = await _travelPlanService.DeleteAsync(id, userId);
             if (!result)
             {
+                _logger.LogWarning("Delete failed: TravelPlanID {Id} not found or user {UserId} doesn't have permission", id, userId);
                 return NotFound(new { message = "Travel plan not found or you do not have permission to delete." });
             }
 
+            _logger.LogInformation("Travel plan deleted successfully: TravelPlanID {Id} by UserID: {UserId}", id, userId);
             return NoContent();
         }
         catch (Exception ex)

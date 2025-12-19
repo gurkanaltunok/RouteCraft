@@ -6,7 +6,7 @@ import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 
 const difficultyColors: { [key: number]: string } = {
   1: '#10B981', // Easy - Green
-  2: '#F59E0B', // Medium - Orange
+  2: '#FCD34D', // Medium - Yellow
   3: '#EF4444', // Hard - Red
 };
 

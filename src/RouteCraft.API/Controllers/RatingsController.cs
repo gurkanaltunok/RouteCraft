@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs;
 using RouteCraft.Application.Features.Ratings.Commands;
@@ -38,17 +39,27 @@ public class RatingsController : ControllerBase
     /// Get current user's rating for a travel plan
     /// </summary>
     [HttpGet("travel-plan/{travelPlanId}/user")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(typeof(TravelPlanRatingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TravelPlanRatingDto>> GetUserRatingForTravelPlan(int travelPlanId)
     {
+        _logger.LogInformation("GetUserRatingForTravelPlan called for travelPlanId: {TravelPlanId}", travelPlanId);
+        _logger.LogInformation("User authenticated: {IsAuthenticated}", User.Identity?.IsAuthenticated ?? false);
+        
+        // Log all claims for debugging
+        var allClaims = User.Claims.Select(c => $"{c.Type}={c.Value}").ToList();
+        _logger.LogInformation("User claims: {Claims}", string.Join(", ", allClaims));
+        
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
                      ?? User.FindFirst("sub")?.Value;
 
+        _logger.LogInformation("Extracted userId: {UserId}", userId ?? "NULL");
+
         if (string.IsNullOrEmpty(userId))
         {
+            _logger.LogWarning("User ID not found in token claims for GetUserRatingForTravelPlan");
             return Unauthorized(new { message = "User ID not found in token." });
         }
 
@@ -72,18 +83,28 @@ public class RatingsController : ControllerBase
     /// Create a new rating for a travel plan
     /// </summary>
     [HttpPost("travel-plan")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(typeof(TravelPlanRatingDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<TravelPlanRatingDto>> CreateTravelPlanRating(
         [FromBody] CreateTravelPlanRatingDto dto)
     {
+        _logger.LogInformation("CreateTravelPlanRating called for travelPlanId: {TravelPlanId}, stars: {Stars}", dto.TravelPlanID, dto.Stars);
+        _logger.LogInformation("User authenticated: {IsAuthenticated}", User.Identity?.IsAuthenticated ?? false);
+        
+        // Log all claims for debugging
+        var allClaims = User.Claims.Select(c => $"{c.Type}={c.Value}").ToList();
+        _logger.LogInformation("User claims: {Claims}", string.Join(", ", allClaims));
+        
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
                      ?? User.FindFirst("sub")?.Value;
 
+        _logger.LogInformation("Extracted userId: {UserId}", userId ?? "NULL");
+
         if (string.IsNullOrEmpty(userId))
         {
+            _logger.LogWarning("User ID not found in token claims for CreateTravelPlanRating");
             return Unauthorized(new { message = "User ID not found in token." });
         }
 
@@ -105,7 +126,7 @@ public class RatingsController : ControllerBase
     /// Update an existing rating
     /// </summary>
     [HttpPut("{ratingId}")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(typeof(TravelPlanRatingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -136,7 +157,7 @@ public class RatingsController : ControllerBase
     /// Delete a rating (soft delete)
     /// </summary>
     [HttpDelete("{ratingId}")]
-    [Authorize]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

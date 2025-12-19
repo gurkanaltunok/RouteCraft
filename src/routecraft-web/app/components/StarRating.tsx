@@ -26,22 +26,23 @@ export default function StarRating({
   const [displayRating, setDisplayRating] = useState(averageRating);
   const [displayTotalRatings, setDisplayTotalRatings] = useState(totalRatings);
 
-  // Load user's rating
+  // Load user's rating - try to load even if isAuthenticated might be false (token might exist in localStorage)
   useEffect(() => {
-    if (isAuthenticated) {
-      loadUserRating();
-    }
-  }, [travelPlanId, isAuthenticated]);
+    loadUserRating();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [travelPlanId]);
 
-  // Update display when props change
+  // Update display when props change (these come from parent after rating change)
   useEffect(() => {
-    setDisplayRating(averageRating);
-    setDisplayTotalRatings(totalRatings);
+    if (averageRating !== undefined) {
+      setDisplayRating(averageRating);
+    }
+    if (totalRatings !== undefined) {
+      setDisplayTotalRatings(totalRatings);
+    }
   }, [averageRating, totalRatings]);
 
   const loadUserRating = async () => {
-    if (!isAuthenticated) return;
-    
     setIsLoading(true);
     setError(null);
     try {
@@ -71,8 +72,8 @@ export default function StarRating({
   };
 
   const handleStarClick = async (stars: number) => {
-    if (!isAuthenticated) {
-      setError('Puan vermek için giriş yapmalısınız.');
+    // Prevent duplicate clicks while submitting
+    if (isSubmitting) {
       return;
     }
 
@@ -84,36 +85,58 @@ export default function StarRating({
         // Update existing rating
         const updated = await ratingsApi.updateRating(userRating.ratingID, { stars });
         setUserRating(updated);
-        setDisplayRating(updated.stars);
       } else {
-        // Create new rating
-        const newRating = await ratingsApi.createRating({ travelPlanID: travelPlanId, stars });
-        setUserRating(newRating);
-        setDisplayTotalRatings(prev => prev + 1);
+        try {
+          // Create new rating
+          const newRating = await ratingsApi.createRating({ travelPlanID: travelPlanId, stars });
+          setUserRating(newRating);
+        } catch (createErr: any) {
+          // Handle duplicate key error (race condition when clicking fast)
+          // If duplicate rating error, it means user has already rated but we didn't load it
+          // Try to load the existing rating and update it instead
+          if (createErr.message?.includes('duplicate') || 
+              createErr.message?.includes('already exists') ||
+              createErr.message?.includes('already rated')) {
+            try {
+              const existingRating = await ratingsApi.getUserRatingForTravelPlan(travelPlanId);
+              if (existingRating) {
+                // Found existing rating, update it instead
+                setUserRating(existingRating);
+                const updated = await ratingsApi.updateRating(existingRating.ratingID, { stars });
+                setUserRating(updated);
+              } else {
+                // Couldn't find existing rating, show error
+                throw createErr;
+              }
+            } catch (reloadErr: any) {
+              // Failed to reload, show original error
+              throw createErr;
+            }
+          } else {
+            // Different error, re-throw
+            throw createErr;
+          }
+        }
       }
       
-      // Reload to get updated average
-      try {
-        const allRatings = await ratingsApi.getTravelPlanRatings(travelPlanId);
-        if (allRatings.length > 0) {
-          const avg = allRatings.reduce((sum, r) => sum + r.stars, 0) / allRatings.length;
-          setDisplayRating(avg);
-          setDisplayTotalRatings(allRatings.length);
-        }
-      } catch (err: any) {
-        console.error('Error loading average ratings:', err);
-        // Don't show error, just use the updated values
-      }
-
+      // Reload to get updated average from backend (this will update AverageRating and TotalRatings)
       if (onRatingChange) {
         onRatingChange();
       }
     } catch (err: any) {
       console.error('Error submitting rating:', err);
       if (err.message?.includes('Failed to connect')) {
-        setError('Backend connection error. Please ensure the backend is running.');
+        setError('Failed to connect to server. Please make sure the backend is running.');
+      } else if (err.status === 401 || err.message?.includes('Unauthorized')) {
+        // 401 means token is missing or invalid - this shouldn't happen if isAuthenticated is true
+        // But handle it gracefully by suggesting login
+        console.error('401 Unauthorized error in rating:', err);
+        setError('You must be logged in to rate this trip. Please try logging out and logging in again.');
+      } else if (err.message?.includes('already rated') || err.message?.includes('already exists')) {
+        // This shouldn't happen if the above catch worked, but handle it anyway
+        setError('You have already rated this trip. Please refresh the page.');
       } else {
-        setError(err.message || 'An error occurred while rating.');
+        setError(err.message || 'An error occurred while submitting your rating.');
       }
     } finally {
       setIsSubmitting(false);
@@ -129,43 +152,27 @@ export default function StarRating({
     try {
       await ratingsApi.deleteRating(userRating.ratingID);
       setUserRating(null);
-      setDisplayTotalRatings(prev => Math.max(0, prev - 1));
 
-      // Reload to get updated average
-      try {
-        const allRatings = await ratingsApi.getTravelPlanRatings(travelPlanId);
-        if (allRatings.length > 0) {
-          const avg = allRatings.reduce((sum, r) => sum + r.stars, 0) / allRatings.length;
-          setDisplayRating(avg);
-          setDisplayTotalRatings(allRatings.length);
-        } else {
-          setDisplayRating(0);
-          setDisplayTotalRatings(0);
-        }
-      } catch (err: any) {
-        console.error('Error loading average ratings:', err);
-        setDisplayRating(0);
-        setDisplayTotalRatings(0);
-      }
-
+      // Reload to get updated average from backend (this will update AverageRating and TotalRatings)
       if (onRatingChange) {
         onRatingChange();
       }
     } catch (err: any) {
       console.error('Error deleting rating:', err);
-      setError(err.message || 'An error occurred while deleting rating.');
+      setError(err.message || 'An error occurred while deleting your rating.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const getStarColor = (starIndex: number) => {
-    const ratingToShow = hoveredStar !== null ? hoveredStar : (userRating?.stars || 0);
+    // Show hover state, or user's rating, or average rating if no user rating
+    const ratingToShow = hoveredStar !== null ? hoveredStar : (userRating?.stars || (displayRating > 0 ? Math.round(displayRating) : 0));
     return starIndex <= ratingToShow ? 'text-yellow-400' : 'text-gray-300';
   };
 
   const getStarFill = (starIndex: number) => {
-    const ratingToShow = hoveredStar !== null ? hoveredStar : (userRating?.stars || 0);
+    const ratingToShow = hoveredStar !== null ? hoveredStar : (userRating?.stars || (displayRating > 0 ? Math.round(displayRating) : 0));
     return starIndex <= ratingToShow;
   };
 
@@ -178,13 +185,13 @@ export default function StarRating({
               key={star}
               type="button"
               onClick={() => handleStarClick(star)}
-              onMouseEnter={() => isAuthenticated && !isSubmitting && setHoveredStar(star)}
+              onMouseEnter={() => !isSubmitting && setHoveredStar(star)}
               onMouseLeave={() => setHoveredStar(null)}
-              disabled={!isAuthenticated || isSubmitting}
+              disabled={isSubmitting}
               className={`${getStarColor(star)} transition-colors ${
-                isAuthenticated && !isSubmitting ? 'hover:scale-110 cursor-pointer' : 'cursor-not-allowed opacity-50'
+                !isSubmitting ? 'hover:scale-110 cursor-pointer' : 'cursor-not-allowed opacity-50'
               }`}
-              title={isAuthenticated ? `${star} yıldız` : 'Puan vermek için giriş yapın'}
+              title={`${star} star${star !== 1 ? 's' : ''}`}
             >
               <svg
                 className="w-5 h-5"
@@ -208,15 +215,15 @@ export default function StarRating({
           </span>
           {displayTotalRatings > 0 && (
             <span className="text-gray-500">
-              ({displayTotalRatings} {displayTotalRatings === 1 ? 'değerlendirme' : 'değerlendirme'})
+              ({displayTotalRatings} {displayTotalRatings === 1 ? 'rating' : 'ratings'})
             </span>
           )}
         </div>
       </div>
 
-      {userRating && isAuthenticated && (
+      {userRating && (
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <span>Verdiğiniz puan: {userRating.stars} yıldız</span>
+          <span>Your rating: {userRating.stars} star{userRating.stars !== 1 ? 's' : ''}</span>
           <button
             onClick={handleDeleteRating}
             disabled={isSubmitting}
@@ -235,7 +242,7 @@ export default function StarRating({
 
       {isSubmitting && (
         <div className="text-xs text-gray-500">
-          İşleniyor...
+          Processing...
         </div>
       )}
     </div>

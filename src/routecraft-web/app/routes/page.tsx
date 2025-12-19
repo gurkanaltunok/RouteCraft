@@ -4,14 +4,17 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
 import TravelPlanCard from '@/app/components/TravelPlanCard';
 import RouteFilter, { FilterState } from '@/app/components/RouteFilter';
+import DeleteConfirmationModal from '@/app/components/DeleteConfirmationModal';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 
 export default function MyRoutesPage() {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const { showToast } = useToast();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [travelPlans, setTravelPlans] = useState<TravelPlanDto[]>([]);
@@ -26,6 +29,9 @@ export default function MyRoutesPage() {
     difficulty: null,
   });
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [routeToDelete, setRouteToDelete] = useState<{ id: number; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Auth kontrolü
   useEffect(() => {
@@ -111,10 +117,6 @@ export default function MyRoutesPage() {
     setSearchQuery(query);
   };
 
-  const handleCreateNew = () => {
-    router.push('/routes/create');
-  };
-
   const handleFiltersChange = (newFilters: FilterState) => {
     setFilters(newFilters);
   };
@@ -127,6 +129,44 @@ export default function MyRoutesPage() {
       maxDistance: null,
       difficulty: null,
     });
+  };
+
+  const handleDeleteClick = (travelPlanId: number) => {
+    const plan = travelPlans.find(p => p.travelPlanID === travelPlanId);
+    if (plan) {
+      setRouteToDelete({ id: travelPlanId, title: plan.title });
+      setDeleteModalOpen(true);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!routeToDelete || isDeleting) {
+      console.log('handleConfirmDelete: early return', { routeToDelete, isDeleting });
+      return;
+    }
+
+    console.log('handleConfirmDelete: starting delete for route', routeToDelete.id);
+    try {
+      setIsDeleting(true);
+      console.log('handleConfirmDelete: calling API delete');
+      await travelPlansApi.delete(routeToDelete.id);
+      console.log('handleConfirmDelete: API delete successful');
+      
+      // Remove from state
+      setTravelPlans(prev => prev.filter(p => p.travelPlanID !== routeToDelete.id));
+      setFilteredPlans(prev => prev.filter(p => p.travelPlanID !== routeToDelete.id));
+      
+      showToast('Route deleted successfully', 'success');
+      setRouteToDelete(null);
+      setDeleteModalOpen(false);
+      console.log('handleConfirmDelete: state updated and modal closed');
+    } catch (error: any) {
+      console.error('Error deleting route:', error);
+      showToast(error.message || 'Failed to delete route', 'error');
+      setDeleteModalOpen(false);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   // Loading state
@@ -158,12 +198,6 @@ export default function MyRoutesPage() {
             <div className="mb-8">
               <div className="flex justify-between items-center mb-4">
                 <h1 className="text-3xl font-bold text-[#1C4633]">My Routes</h1>
-                <button
-                  onClick={handleCreateNew}
-                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
-                >
-                  Create New Route
-                </button>
               </div>
               <p className="text-gray-600">
                 Manage and view all your created routes
@@ -176,7 +210,7 @@ export default function MyRoutesPage() {
               onFiltersChange={handleFiltersChange}
               onReset={handleResetFilters}
               isExpanded={isFilterExpanded}
-              onToggleExpand={() => setIsFilterExpanded(!isFilterExpanded)}
+              onToggle={() => setIsFilterExpanded(!isFilterExpanded)}
             />
 
             {/* Search Results Count */}
@@ -207,28 +241,38 @@ export default function MyRoutesPage() {
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No routes found</h3>
                 <p className="text-gray-600 mb-4">
                   {travelPlans.length === 0
-                    ? "You haven't created any routes yet. Create your first route to get started!"
+                    ? "You haven't created any routes yet."
                     : 'No routes match your current filters. Try adjusting your search or filters.'}
                 </p>
-                {travelPlans.length === 0 && (
-                  <button
-                    onClick={handleCreateNew}
-                    className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
-                  >
-                    Create Your First Route
-                  </button>
-                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredPlans.map((plan) => (
-                  <TravelPlanCard key={plan.travelPlanID} travelPlan={plan} />
+                  <TravelPlanCard
+                    key={plan.travelPlanID}
+                    travelPlan={plan}
+                    showDeleteButton={true}
+                    onDelete={handleDeleteClick}
+                  />
                 ))}
               </div>
             )}
           </div>
         </main>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={deleteModalOpen}
+        onClose={() => {
+          setDeleteModalOpen(false);
+          setRouteToDelete(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        title="Delete Route"
+        message="Are you sure you want to delete this route? This action cannot be undone."
+        itemName={routeToDelete?.title}
+      />
     </div>
   );
 }

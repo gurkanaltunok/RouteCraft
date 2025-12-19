@@ -106,7 +106,7 @@ export default function HikingPage() {
   };
 
   const handleCreateNew = () => {
-    router.push('/routes/create?type=2'); // RouteType.Hike = 2
+    router.push('/routes/create-hiking'); // Hiking route creation page
   };
 
   const handleFiltersChange = (newFilters: FilterState) => {

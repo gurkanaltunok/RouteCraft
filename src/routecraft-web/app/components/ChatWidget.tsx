@@ -342,16 +342,22 @@ export default function ChatWidget() {
                 {/* Chat Header */}
                 <div className="border-b border-gray-200 p-3 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden">
-                    {selectedChat.otherUser?.imageUrl ? (
+                    {'otherUser' in selectedChat && selectedChat.otherUser?.imageUrl ? (
                       <img src={selectedChat.otherUser.imageUrl} alt={selectedChat.otherUser.userName} />
                     ) : (
                       <span className="text-gray-600 text-sm font-medium">
-                        {selectedChat.otherUser?.userName?.[0]?.toUpperCase() || 'U'}
+                        {('otherUser' in selectedChat && selectedChat.otherUser?.userName?.[0]?.toUpperCase()) || 
+                         ('groupName' in selectedChat && selectedChat.groupName?.[0]?.toUpperCase()) || 
+                         'U'}
                       </span>
                     )}
                   </div>
                   <div className="flex-1">
-                    <p className="font-medium text-sm">{selectedChat.otherUser?.userName || 'User'}</p>
+                    <p className="font-medium text-sm">
+                      {('otherUser' in selectedChat && selectedChat.otherUser?.userName) || 
+                       ('groupName' in selectedChat && selectedChat.groupName) || 
+                       'User'}
+                    </p>
                   </div>
                   <button
                     onClick={() => {

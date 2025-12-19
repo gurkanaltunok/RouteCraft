@@ -10,11 +10,13 @@ import Sidebar from '@/app/components/Sidebar';
 import StarRating from '@/app/components/StarRating';
 import FavoriteButton from '@/app/components/FavoriteButton';
 import CommentBox from '@/app/components/CommentBox';
+import DeleteConfirmationModal from '@/app/components/DeleteConfirmationModal';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 
 const difficultyColors: { [key: number]: string } = {
   1: '#10B981', // Easy - Green
-  2: '#F59E0B', // Medium - Orange
+  2: '#FCD34D', // Medium - Yellow
   3: '#EF4444', // Hard - Red
 };
 
@@ -33,15 +35,43 @@ function RouteDetailPageContent() {
   const params = useParams();
   const router = useRouter();
   const { isAuthenticated, user, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
   const [travelPlan, setTravelPlan] = useState<TravelPlanDto | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const mapRef = useRef<any>(null);
 
   const routeId = parseInt(params.id as string);
   const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
+
+  const handleDelete = async () => {
+    if (!travelPlan || isDeleting) {
+      console.log('handleDelete: early return', { travelPlan: !!travelPlan, isDeleting });
+      return;
+    }
+
+    console.log('handleDelete: starting delete for route', travelPlan.travelPlanID);
+    try {
+      setIsDeleting(true);
+      console.log('handleDelete: calling API delete');
+      await travelPlansApi.delete(travelPlan.travelPlanID);
+      console.log('handleDelete: API delete successful');
+      showToast('Route deleted successfully', 'success');
+      setDeleteModalOpen(false);
+      console.log('handleDelete: redirecting to /routes');
+      router.push('/routes');
+    } catch (error: any) {
+      console.error('Error deleting route:', error);
+      showToast(error.message || 'Failed to delete route', 'error');
+      setDeleteModalOpen(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Map state
   const [viewState, setViewState] = useState({
@@ -182,6 +212,7 @@ function RouteDetailPageContent() {
   }
 
   const canEdit = isAuthenticated && user?.userId === travelPlan.creatorId;
+  const isOwner = user?.userId === travelPlan.creatorId;
 
   return (
     <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
@@ -202,6 +233,28 @@ function RouteDetailPageContent() {
                   <p className="text-gray-600 mb-4">{travelPlan.description || 'No description'}</p>
                 </div>
                 <div className="flex items-center gap-4">
+                  {/* Delete Button - Only show if user is the creator */}
+                  {isOwner && (
+                    <button
+                      onClick={() => setDeleteModalOpen(true)}
+                      className="w-12 h-12 flex items-center justify-center bg-white border border-red-200 rounded-lg hover:bg-red-50 hover:border-red-300 transition-colors text-red-600"
+                      title="Delete route"
+                    >
+                      <svg
+                        className="w-6 h-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                        />
+                      </svg>
+                    </button>
+                  )}
                   <FavoriteButton
                     travelPlanId={travelPlan.travelPlanID}
                     size="lg"
@@ -404,6 +457,18 @@ function RouteDetailPageContent() {
           </div>
         </main>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={deleteModalOpen}
+        onClose={() => {
+          setDeleteModalOpen(false);
+        }}
+        onConfirm={handleDelete}
+        title="Delete Route"
+        message="Are you sure you want to delete this route? This action cannot be undone."
+        itemName={travelPlan.title}
+      />
     </div>
   );
 }
