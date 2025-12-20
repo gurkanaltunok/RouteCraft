@@ -143,7 +143,11 @@ export default function ChatWidget() {
     if (minutes < 60) return `${minutes}m`;
     if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
     
-    return date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+    return date.toLocaleDateString('en-US', { 
+      day: 'numeric', 
+      month: 'short',
+      timeZone: 'Europe/Istanbul' // GMT+2
+    });
   };
 
   if (!isAuthenticated) return null;

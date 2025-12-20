@@ -21,6 +21,15 @@ export interface AdminStatsDto {
   totalGroups: number;
   activeUsers: number;
   totalComments: number;
+  verifiedUsers: number;
+  inactiveUsers: number;
+  approvedComments: number;
+  rejectedComments: number;
+  tripRoutes: number;
+  hikingRoutes: number;
+  totalRatings: number;
+  averageRating: number;
+  totalGroupMembers: number;
 }
 
 export interface UserManagementDto {

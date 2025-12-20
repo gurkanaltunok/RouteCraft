@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RouteCraft.Domain.Entities;
 using RouteCraft.Infrastructure.Persistence;
+using System.Linq;
 
 namespace RouteCraft.API.Data;
 
@@ -29,12 +30,61 @@ public static class SeedData
 
             if (result.Succeeded)
             {
-                // Create Admin role if it doesn't exist
+                // Ensure User role exists (RoleID = 1)
+                var userRoleExists = await roleManager.RoleExistsAsync("User");
+                if (!userRoleExists)
+                {
+                    var userRole = new Role { Name = "User", RoleID = 1 };
+                    // Set Id manually to ensure consistency
+                    userRole.Id = "1";
+                    userRole.NormalizedName = "USER";
+                    var userRoleResult = await roleManager.CreateAsync(userRole);
+                    if (userRoleResult.Succeeded)
+                    {
+                        Console.WriteLine("User role created with RoleID=1!");
+                    }
+                }
+                else
+                {
+                    // Update existing User role to ensure RoleID=1
+                    var userRole = await roleManager.FindByNameAsync("User");
+                    if (userRole != null && userRole.RoleID != 1)
+                    {
+                        userRole.RoleID = 1;
+                        if (string.IsNullOrEmpty(userRole.Id))
+                        {
+                            userRole.Id = "1";
+                        }
+                        await roleManager.UpdateAsync(userRole);
+                        Console.WriteLine("User role updated with RoleID=1!");
+                    }
+                }
+
+                // Ensure Admin role exists (RoleID = 2)
                 var roleExists = await roleManager.RoleExistsAsync("Admin");
                 if (!roleExists)
                 {
-                    await roleManager.CreateAsync(new Role { Name = "Admin" });
-                    Console.WriteLine("Admin role created!");
+                    var adminRole = new Role { Name = "Admin", RoleID = 2 };
+                    // Set Id manually to ensure consistency
+                    adminRole.Id = "2";
+                    adminRole.NormalizedName = "ADMIN";
+                    await roleManager.CreateAsync(adminRole);
+                    Console.WriteLine("Admin role created with RoleID=2!");
+                }
+                else
+                {
+                    // Update existing Admin role to ensure RoleID=2
+                    var adminRole = await roleManager.FindByNameAsync("Admin");
+                    if (adminRole != null && adminRole.RoleID != 2)
+                    {
+                        adminRole.RoleID = 2;
+                        if (string.IsNullOrEmpty(adminRole.Id))
+                        {
+                            adminRole.Id = "2";
+                        }
+                        await roleManager.UpdateAsync(adminRole);
+                        Console.WriteLine("Admin role updated with RoleID=2!");
+                    }
                 }
                 
                 // Add user to Admin role
@@ -63,12 +113,59 @@ public static class SeedData
         {
             Console.WriteLine("Admin user already exists.");
             
-            // Ensure Admin role exists
+            // Ensure User role exists (RoleID = 1)
+            var userRoleExists = await roleManager.RoleExistsAsync("User");
+            if (!userRoleExists)
+            {
+                var userRole = new Role { Name = "User", RoleID = 1 };
+                userRole.Id = "1";
+                userRole.NormalizedName = "USER";
+                var userRoleResult = await roleManager.CreateAsync(userRole);
+                if (userRoleResult.Succeeded)
+                {
+                    Console.WriteLine("User role created with RoleID=1!");
+                }
+            }
+            else
+            {
+                // Update existing User role to ensure RoleID=1
+                var userRole = await roleManager.FindByNameAsync("User");
+                if (userRole != null && userRole.RoleID != 1)
+                {
+                    userRole.RoleID = 1;
+                    if (string.IsNullOrEmpty(userRole.Id))
+                    {
+                        userRole.Id = "1";
+                    }
+                    await roleManager.UpdateAsync(userRole);
+                    Console.WriteLine("User role updated with RoleID=1!");
+                }
+            }
+
+            // Ensure Admin role exists (RoleID = 2)
             var roleExists = await roleManager.RoleExistsAsync("Admin");
             if (!roleExists)
             {
-                await roleManager.CreateAsync(new Role { Name = "Admin" });
-                Console.WriteLine("Admin role created!");
+                var adminRole = new Role { Name = "Admin", RoleID = 2 };
+                adminRole.Id = "2";
+                adminRole.NormalizedName = "ADMIN";
+                await roleManager.CreateAsync(adminRole);
+                Console.WriteLine("Admin role created with RoleID=2!");
+            }
+            else
+            {
+                // Update existing Admin role to ensure RoleID=2
+                var adminRole = await roleManager.FindByNameAsync("Admin");
+                if (adminRole != null && adminRole.RoleID != 2)
+                {
+                    adminRole.RoleID = 2;
+                    if (string.IsNullOrEmpty(adminRole.Id))
+                    {
+                        adminRole.Id = "2";
+                    }
+                    await roleManager.UpdateAsync(adminRole);
+                    Console.WriteLine("Admin role updated with RoleID=2!");
+                }
             }
             
             // Ensure admin user has Admin role
@@ -97,6 +194,18 @@ public static class SeedData
             if (anonymousResult.Succeeded)
             {
                 Console.WriteLine("Anonymous user created!");
+            }
+        }
+
+        // Ensure all existing users have verified emails (for development/testing purposes)
+        var allUsers = userManager.Users.ToList();
+        foreach (var user in allUsers)
+        {
+            if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                await userManager.UpdateAsync(user);
+                Console.WriteLine($"Email verified for user: {user.Email}");
             }
         }
     }
@@ -139,8 +248,36 @@ public static class SeedData
 
     public static async Task SeedTestUsersAndGroup(
         UserManager<AppUser> userManager,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        RoleManager<Role> roleManager)
     {
+        // First, ensure all existing users have User role (if they don't have Admin role)
+        var allUsers = userManager.Users.ToList();
+        foreach (var existingUser in allUsers)
+        {
+            var userRoles = await userManager.GetRolesAsync(existingUser);
+            // If user has no roles or only has Admin role, ensure they have User role too
+            // Actually, admin users should only have Admin role, regular users should have User role
+            if (!userRoles.Any() || (!userRoles.Contains("Admin") && !userRoles.Contains("User")))
+            {
+                // Ensure User role exists
+                if (!await roleManager.RoleExistsAsync("User"))
+                {
+                    var userRole = new Role { Name = "User", RoleID = 1 };
+                    userRole.Id = "1";
+                    userRole.NormalizedName = "USER";
+                    await roleManager.CreateAsync(userRole);
+                }
+                
+                // Add User role to user
+                if (!userRoles.Contains("User"))
+                {
+                    await userManager.AddToRoleAsync(existingUser, "User");
+                    Console.WriteLine($"Added User role to existing user: {existingUser.UserName}");
+                }
+            }
+        }
+
         // Create 3 test users
         var users = new[]
         {
@@ -167,6 +304,23 @@ public static class SeedData
                 var result = await userManager.CreateAsync(user, userData.Password);
                 if (result.Succeeded)
                 {
+                    // Ensure User role exists
+                    var userRoleExists = await roleManager.RoleExistsAsync("User");
+                    if (!userRoleExists)
+                    {
+                        var userRole = new Role { Name = "User", RoleID = 1 };
+                        userRole.Id = "1";
+                        userRole.NormalizedName = "USER";
+                        await roleManager.CreateAsync(userRole);
+                    }
+                    
+                    // Add user to User role
+                    var isInUserRole = await userManager.IsInRoleAsync(user, "User");
+                    if (!isInUserRole)
+                    {
+                        await userManager.AddToRoleAsync(user, "User");
+                    }
+                    
                     Console.WriteLine($"User created: {userData.UserName}");
                     createdUsers.Add(user);
                 }

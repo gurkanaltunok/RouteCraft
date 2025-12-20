@@ -196,8 +196,11 @@ public class TravelPlansController : ControllerBase
                 return Unauthorized(new { message = "User identity not found." });
             }
 
-            _logger.LogInformation("Delete endpoint called for TravelPlanID: {Id} by UserID: {UserId}", id, userId);
-            var result = await _travelPlanService.DeleteAsync(id, userId);
+            // Check if user is admin
+            var isAdmin = User.IsInRole("Admin");
+
+            _logger.LogInformation("Delete endpoint called for TravelPlanID: {Id} by UserID: {UserId}, IsAdmin: {IsAdmin}", id, userId, isAdmin);
+            var result = await _travelPlanService.DeleteAsync(id, userId, isAdmin);
             if (!result)
             {
                 _logger.LogWarning("Delete failed: TravelPlanID {Id} not found or user {UserId} doesn't have permission", id, userId);

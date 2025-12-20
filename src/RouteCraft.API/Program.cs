@@ -178,7 +178,7 @@ using (var scope = app.Services.CreateScope())
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await SeedData.SeedAdminUser(userManager, roleManager);
     await SeedData.SeedActivityTypes(dbContext);
-    await SeedData.SeedTestUsersAndGroup(userManager, dbContext);
+    await SeedData.SeedTestUsersAndGroup(userManager, dbContext, roleManager);
 }
 
 app.Run();

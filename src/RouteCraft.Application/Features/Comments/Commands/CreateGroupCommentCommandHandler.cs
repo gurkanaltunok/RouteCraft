@@ -58,10 +58,24 @@ public class CreateGroupCommentCommandHandler : IRequestHandler<CreateGroupComme
 
         var toxicityResult = await _toxicityService.AnalyzeTextAsync(request.Text, cancellationToken);
 
-        if (!toxicityResult.IsSuccess)
+        // Determine comment status
+        Domain.Enums.CommentStatus commentStatus;
+        float? toxicityScore = null;
+        
+        if (toxicityResult.IsSuccess)
         {
-            _logger.LogWarning("Toxicity analysis failed for comment: {Error}", toxicityResult.ErrorMessage);
-            // Continue anyway, but set status to Pending for manual review
+            toxicityScore = toxicityResult.ToxicityScore;
+            commentStatus = toxicityResult.RecommendedStatus;
+            _logger.LogInformation("Toxicity analysis successful: Score={Score}, Status={Status}", 
+                toxicityScore, commentStatus);
+        }
+        else
+        {
+            // If toxicity analysis fails, default to Approved for normal comments
+            // This prevents blocking legitimate comments due to API issues
+            _logger.LogWarning("Toxicity analysis failed for comment: {Error}. Defaulting to Approved status.", 
+                toxicityResult.ErrorMessage);
+            commentStatus = Domain.Enums.CommentStatus.Approved;
         }
 
         // Step 4: Create comment with toxicity analysis results
@@ -70,8 +84,8 @@ public class CreateGroupCommentCommandHandler : IRequestHandler<CreateGroupComme
             Text = request.Text,
             AuthorID = request.UserId,
             GroupID = request.GroupID,
-            ToxicityScore = toxicityResult.IsSuccess ? toxicityResult.ToxicityScore : null,
-            Status = toxicityResult.IsSuccess ? toxicityResult.RecommendedStatus : Domain.Enums.CommentStatus.Pending,
+            ToxicityScore = toxicityScore,
+            Status = commentStatus,
             Timestamp = DateTime.UtcNow,
             IsDeleted = false
         };

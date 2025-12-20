@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, isAdmin, user } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -19,9 +19,14 @@ export default function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.push('/');
+      // If admin, redirect to admin panel, otherwise to home
+      if (isAdmin) {
+        router.push('/admin');
+      } else {
+        router.push('/');
+      }
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, isAdmin, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +35,47 @@ export default function LoginPage() {
 
     try {
       await login(formData);
-      router.push('/');
+      // Wait a bit for auth context to update
+      setTimeout(() => {
+        // Check if user is admin from token
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+          try {
+            const parts = token.split('.');
+            if (parts.length === 3) {
+              let payload = parts[1];
+              payload = payload.replace(/-/g, '+').replace(/_/g, '/');
+              while (payload.length % 4) {
+                payload += '=';
+              }
+              const decoded = JSON.parse(atob(payload));
+              const roleClaim = decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+                               decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role'] ||
+                               decoded.role ||
+                               decoded.roles;
+              
+              let roles: string[] = [];
+              if (Array.isArray(roleClaim)) {
+                roles = roleClaim;
+              } else if (typeof roleClaim === 'string') {
+                roles = [roleClaim];
+              }
+              
+              if (roles.includes('Admin')) {
+                router.push('/admin');
+              } else {
+                router.push('/');
+              }
+            } else {
+              router.push('/');
+            }
+          } catch (err) {
+            router.push('/');
+          }
+        } else {
+          router.push('/');
+        }
+      }, 100);
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {

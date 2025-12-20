@@ -22,25 +22,57 @@ public class GetAdminStatsQueryHandler : IRequestHandler<GetAdminStatsQuery, Adm
             await _context.GroupComments
             .CountAsync(c => c.Status == CommentStatus.Pending && !c.IsDeleted, cancellationToken);
 
+        var approvedComments = await _context.TravelPlanComments
+            .CountAsync(c => c.Status == CommentStatus.Approved && !c.IsDeleted, cancellationToken) +
+            await _context.GroupComments
+            .CountAsync(c => c.Status == CommentStatus.Approved && !c.IsDeleted, cancellationToken);
+
+        var rejectedComments = await _context.TravelPlanComments
+            .CountAsync(c => c.Status == CommentStatus.Rejected && !c.IsDeleted, cancellationToken) +
+            await _context.GroupComments
+            .CountAsync(c => c.Status == CommentStatus.Rejected && !c.IsDeleted, cancellationToken);
+
         var totalUsers = await _context.Users.CountAsync(cancellationToken);
         var activeUsers = await _context.Users.CountAsync(u => u.IsActive, cancellationToken);
+        var verifiedUsers = await _context.Users.CountAsync(u => u.EmailConfirmed, cancellationToken);
+        var inactiveUsers = totalUsers - activeUsers;
         
         var totalRoutes = await _context.TravelPlans.CountAsync(tp => !tp.IsDeleted, cancellationToken);
+        var tripRoutes = await _context.TravelPlans.CountAsync(tp => !tp.IsDeleted && tp.Type == RouteType.Trip, cancellationToken);
+        var hikingRoutes = await _context.TravelPlans.CountAsync(tp => !tp.IsDeleted && tp.Type == RouteType.Hike, cancellationToken);
+        
         var totalGroups = await _context.Groups.CountAsync(g => !g.IsDeleted, cancellationToken);
+        var totalGroupMembers = await _context.UserGroups.CountAsync(cancellationToken);
         
         var totalComments = await _context.TravelPlanComments
             .CountAsync(c => !c.IsDeleted, cancellationToken) +
             await _context.GroupComments
             .CountAsync(c => !c.IsDeleted, cancellationToken);
 
+        var totalRatings = await _context.TravelPlanRatings
+            .CountAsync(r => !r.IsDeleted, cancellationToken);
+
+        var averageRating = await _context.TravelPlanRatings
+            .Where(r => !r.IsDeleted)
+            .AverageAsync(r => (decimal?)r.Stars, cancellationToken) ?? 0m;
+
         return new AdminStatsDto
         {
             PendingComments = pendingComments,
             TotalUsers = totalUsers,
             ActiveUsers = activeUsers,
+            InactiveUsers = inactiveUsers,
+            VerifiedUsers = verifiedUsers,
             TotalRoutes = totalRoutes,
+            TripRoutes = tripRoutes,
+            HikingRoutes = hikingRoutes,
             TotalGroups = totalGroups,
-            TotalComments = totalComments
+            TotalGroupMembers = totalGroupMembers,
+            TotalComments = totalComments,
+            ApprovedComments = approvedComments,
+            RejectedComments = rejectedComments,
+            TotalRatings = totalRatings,
+            AverageRating = averageRating
         };
     }
 }

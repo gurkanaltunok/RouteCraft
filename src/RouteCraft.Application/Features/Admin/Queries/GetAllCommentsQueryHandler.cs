@@ -23,6 +23,7 @@ public class GetAllCommentsQueryHandler : IRequestHandler<GetAllCommentsQuery, L
         if (request.CommentType == null || request.CommentType == "TravelPlan")
         {
             var travelPlanQuery = _context.TravelPlanComments
+                .IgnoreQueryFilters()
                 .Include(c => c.Author)
                 .Include(c => c.TravelPlan)
                 .Where(c => !c.IsDeleted);
@@ -59,6 +60,7 @@ public class GetAllCommentsQueryHandler : IRequestHandler<GetAllCommentsQuery, L
         if (request.CommentType == null || request.CommentType == "Group")
         {
             var groupQuery = _context.GroupComments
+                .IgnoreQueryFilters()
                 .Include(c => c.Author)
                 .Include(c => c.Group)
                 .Where(c => !c.IsDeleted);

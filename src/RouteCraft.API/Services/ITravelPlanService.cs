@@ -9,7 +9,7 @@ public interface ITravelPlanService
     Task<TravelPlanDto?> GetByIdAsync(int id);
     Task<TravelPlanDto> CreateAsync(CreateTravelPlanRequest request, string creatorId);
     Task<TravelPlanDto?> UpdateAsync(int id, CreateTravelPlanRequest request, string userId);
-    Task<bool> DeleteAsync(int id, string userId);
+    Task<bool> DeleteAsync(int id, string userId, bool isAdmin = false);
 }
 
 

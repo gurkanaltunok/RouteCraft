@@ -6,12 +6,14 @@ import { authApi, LoginRequest, RegisterRequest } from '@/lib/api/auth';
 interface User {
   userId: string;
   email: string;
+  roles?: string[];
 }
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isAdmin: boolean;
   login: (credentials: LoginRequest) => Promise<void>;
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
@@ -22,6 +24,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  
+  const isAdmin = user?.roles?.includes('Admin') ?? false;
 
   useEffect(() => {
     // Check if user is already logged in
@@ -51,11 +55,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Get email
           const email = decoded.email || decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] || '';
           
+          // Get roles
+          const roleClaim = decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+                           decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role'] ||
+                           decoded.role ||
+                           decoded.roles;
+          
+          let roles: string[] = [];
+          if (Array.isArray(roleClaim)) {
+            roles = roleClaim;
+          } else if (typeof roleClaim === 'string') {
+            roles = [roleClaim];
+          }
+          
           if (userId) {
-            console.log('AuthContext: Setting user from token', { userId, email }); // Debug
+            console.log('AuthContext: Setting user from token', { userId, email, roles }); // Debug
             setUser({
               userId,
               email,
+              roles,
             });
           } else {
             console.warn('AuthContext: Token exists but no userId found in claims'); // Debug
@@ -88,10 +106,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       console.log('Login successful, token verified in localStorage'); // Debug
       
+      // Decode token to get roles
+      let roles: string[] = [];
+      try {
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          let payload = parts[1];
+          payload = payload.replace(/-/g, '+').replace(/_/g, '/');
+          while (payload.length % 4) {
+            payload += '=';
+          }
+          const decoded = JSON.parse(atob(payload));
+          const roleClaim = decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+                           decoded['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/role'] ||
+                           decoded.role ||
+                           decoded.roles;
+          if (Array.isArray(roleClaim)) {
+            roles = roleClaim;
+          } else if (typeof roleClaim === 'string') {
+            roles = [roleClaim];
+          }
+        }
+      } catch (err) {
+        console.error('Error decoding roles from token:', err);
+      }
+      
       // Set user state from response
       setUser({
         userId: response.userId,
         email: response.email,
+        roles,
       });
     } catch (error) {
       throw error;
@@ -125,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isLoading,
         isAuthenticated,
+        isAdmin,
         login,
         register,
         logout,

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Refit;
 using RouteCraft.Application.Common.Interfaces.ExternalServices.Azure.Models;
 using RouteCraft.Application.Common.Interfaces.ExternalServices.HuggingFace.Models;
 using RouteCraft.Application.Common.Interfaces.Services;
@@ -42,6 +43,9 @@ public class ToxicityService : IToxicityService
             ?? throw new InvalidOperationException("Azure Translator Region is not configured");
         _huggingFaceToken = _configuration["HuggingFace:ApiToken"] 
             ?? throw new InvalidOperationException("HuggingFace API Token is not configured");
+        
+        _logger.LogInformation("ToxicityService initialized. Azure Region: {Region}, Has HuggingFace Token: {HasToken}", 
+            _azureRegion, !string.IsNullOrEmpty(_huggingFaceToken));
     }
 
     public async Task<ToxicityAnalysisResult> AnalyzeTextAsync(
@@ -59,34 +63,45 @@ public class ToxicityService : IToxicityService
                 };
             }
 
-            _logger.LogInformation("Starting toxicity analysis for text: {TextPreview}...", 
-                text.Length > 50 ? text.Substring(0, 50) : text);
+            _logger.LogInformation("=== Starting toxicity analysis ===");
+            _logger.LogInformation("Text preview: {TextPreview} (Length: {Length})", 
+                text.Length > 50 ? text.Substring(0, 50) : text, text.Length);
 
             // Step 1: Translate text to English (also detects language automatically)
+            _logger.LogInformation("Step 1: Translating text to English...");
             var translationResult = await TranslateToEnglishAsync(text, cancellationToken);
             
             if (!translationResult.Success)
             {
+                _logger.LogWarning("❌ Translation failed: {Error}", translationResult.Error);
                 return new ToxicityAnalysisResult
                 {
                     IsSuccess = false,
                     ErrorMessage = $"Translation failed: {translationResult.Error}"
                 };
             }
+            
+            _logger.LogInformation("✅ Translation successful. Detected language: {Language}, WasTranslated: {Translated}, Translated text preview: {Text}", 
+                translationResult.DetectedLanguage, translationResult.WasTranslated, 
+                translationResult.TranslatedText?.Length > 100 ? translationResult.TranslatedText.Substring(0, 100) + "..." : translationResult.TranslatedText);
 
             // Step 2: Analyze toxicity using ToxicBERT
+            _logger.LogInformation("Step 2: Analyzing toxicity with ToxicBERT...");
             var toxicityScore = await AnalyzeWithToxicBertAsync(
                 translationResult.TranslatedText!, 
                 cancellationToken);
 
             if (toxicityScore < 0)
             {
+                _logger.LogWarning("❌ Toxicity analysis returned negative score (-1), indicating API failure");
                 return new ToxicityAnalysisResult
                 {
                     IsSuccess = false,
-                    ErrorMessage = "Toxicity analysis failed"
+                    ErrorMessage = "Toxicity analysis failed - API returned error"
                 };
             }
+            
+            _logger.LogInformation("✅ Toxicity analysis successful. Score: {Score}", toxicityScore);
 
             // Step 3: Determine comment status based on toxicity score
             var recommendedStatus = toxicityScore > ToxicityThreshold 
@@ -108,7 +123,8 @@ public class ToxicityService : IToxicityService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error during toxicity analysis");
+            _logger.LogError(ex, "❌ EXCEPTION during toxicity analysis. Exception Type: {Type}, Message: {Message}, InnerException: {InnerException}", 
+                ex.GetType().Name, ex.Message, ex.InnerException?.Message);
             return new ToxicityAnalysisResult
             {
                 IsSuccess = false,
@@ -165,7 +181,8 @@ public class ToxicityService : IToxicityService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling Azure Translator API");
+            _logger.LogError(ex, "Error calling Azure Translator API. Exception type: {Type}, Message: {Message}, InnerException: {InnerException}", 
+                ex.GetType().Name, ex.Message, ex.InnerException?.Message);
             return new TranslationResult 
             { 
                 Success = false, 
@@ -186,32 +203,76 @@ public class ToxicityService : IToxicityService
             var request = new ToxicBertRequest { Inputs = text };
             var authorization = $"Bearer {_huggingFaceToken}";
 
+            var modelName = _configuration["HuggingFace:ToxicBertModel"] ?? "unitary/toxic-bert";
+            _logger.LogInformation("Calling ToxicBERT API with model: {Model}, Text: {Text}", modelName, text);
+            
             var response = await _toxicBertApi.AnalyzeToxicityAsync(
+                modelName: modelName,
                 request: request,
                 authorization: authorization,
                 cancellationToken: cancellationToken);
+            
+            _logger.LogInformation("ToxicBERT API call completed. Response received: {HasResponse}, Count: {Count}", 
+                response != null, response?.Count ?? 0);
 
-            if (response == null || response.Count == 0 || response[0].Count == 0)
+            if (response == null || response.Count == 0)
             {
-                _logger.LogWarning("ToxicBERT returned empty response");
+                _logger.LogWarning("❌ ToxicBERT returned null or empty response array. Response: {Response}", 
+                    response == null ? "null" : $"Count={response.Count}");
+                return -1;
+            }
+            
+            if (response[0] == null || response[0].Count == 0)
+            {
+                _logger.LogWarning("❌ ToxicBERT returned empty label array. Response[0]: {Response}", 
+                    response[0] == null ? "null" : $"Count={response[0].Count}");
                 return -1;
             }
 
-            // ToxicBERT returns multiple labels (toxic, severe_toxic, obscene, etc.)
-            // We'll use the highest toxicity score
-            var maxToxicityScore = response[0]
-                .Where(r => r.Label.ToLower().Contains("toxic"))
-                .Select(r => r.Score)
-                .DefaultIfEmpty(0)
-                .Max();
+            _logger.LogInformation("✅ ToxicBERT response received. Items: {ItemCount}", response[0].Count);
+            
+            // Log all labels for debugging
+            var allLabels = response[0].Select(r => new { r.Label, r.Score }).ToList();
+            _logger.LogInformation("All labels from ToxicBERT: {Labels}", 
+                string.Join(", ", allLabels.Select(s => $"{s.Label}={s.Score:F4}")));
+            
+            // ToxicBERT returns multiple labels (toxic, severe_toxic, obscene, threat, insult, identity_hate)
+            // We'll use the highest toxicity score among toxic-related labels
+            var toxicScores = response[0]
+                .Where(r => r.Label != null && (
+                    r.Label.ToLower().Contains("toxic") || 
+                    r.Label.ToLower().Contains("threat") ||
+                    r.Label.ToLower().Contains("insult") ||
+                    r.Label.ToLower().Contains("obscene") ||
+                    r.Label.ToLower().Contains("identity_hate") ||
+                    r.Label.ToLower().Contains("identity-hate")
+                ))
+                .Select(r => new { r.Label, r.Score })
+                .ToList();
+            
+            _logger.LogInformation("Found {Count} toxic-related labels: {Labels}", 
+                toxicScores.Count,
+                string.Join(", ", toxicScores.Select(s => $"{s.Label}={s.Score:F4}")));
+            
+            // If no toxic labels found, use the maximum score from all labels as a fallback
+            var maxToxicityScore = toxicScores.Count > 0
+                ? toxicScores.Select(s => s.Score).Max()
+                : response[0].Select(r => r.Score).DefaultIfEmpty(0).Max();
 
-            _logger.LogDebug("ToxicBERT analysis: MaxToxicityScore={Score}", maxToxicityScore);
+            _logger.LogInformation("✅ ToxicBERT analysis complete. MaxToxicityScore: {Score:F4}", maxToxicityScore);
 
             return maxToxicityScore;
         }
+        catch (Refit.ApiException apiEx)
+        {
+            _logger.LogError(apiEx, "HuggingFace API error. StatusCode: {StatusCode}, ReasonPhrase: {ReasonPhrase}, Content: {Content}", 
+                apiEx.StatusCode, apiEx.ReasonPhrase, apiEx.Content);
+            return -1;
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error calling ToxicBERT API");
+            _logger.LogError(ex, "Error calling ToxicBERT API. Exception type: {Type}, Message: {Message}, InnerException: {InnerException}, StackTrace: {StackTrace}", 
+                ex.GetType().Name, ex.Message, ex.InnerException?.Message, ex.StackTrace);
             return -1;
         }
     }

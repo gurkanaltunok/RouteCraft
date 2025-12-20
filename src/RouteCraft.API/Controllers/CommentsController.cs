@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs;
@@ -37,7 +38,7 @@ public class CommentsController : ControllerBase
     /// Create a new comment for a travel plan (with automatic toxicity analysis)
     /// </summary>
     [HttpPost("travel-plan")]
-    [Authorize] // Requires authentication
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(typeof(TravelPlanCommentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -84,7 +85,7 @@ public class CommentsController : ControllerBase
     /// Create a new comment for a group (with automatic toxicity analysis)
     /// </summary>
     [HttpPost("group")]
-    [Authorize] // Requires authentication
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(typeof(GroupCommentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

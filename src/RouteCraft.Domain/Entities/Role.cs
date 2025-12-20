@@ -9,5 +9,10 @@ public class Role : IdentityRole
     // - Name: string (UQ)
     // - NormalizedName: string
     // - ConcurrencyStamp: string
+    
+    /// <summary>
+    /// Numeric role identifier: 1 = User, 2 = Admin
+    /// </summary>
+    public int RoleID { get; set; }
 }
 

@@ -37,6 +37,16 @@ public class AdminController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<AdminStatsDto>> GetStats()
     {
+        // Log user info for debugging
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var userRoles = User.Claims
+            .Where(c => c.Type == ClaimTypes.Role)
+            .Select(c => c.Value)
+            .ToList();
+        
+        _logger.LogInformation("Admin Stats endpoint called by UserId: {UserId}, Roles: {Roles}", 
+            userId, string.Join(", ", userRoles));
+        
         var query = new GetAdminStatsQuery();
         var stats = await _mediator.Send(query);
         return Ok(stats);

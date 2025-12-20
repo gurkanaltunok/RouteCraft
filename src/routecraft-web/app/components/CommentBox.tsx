@@ -91,7 +91,16 @@ export default function CommentBox({
       setNewComment('');
     } catch (err: any) {
       console.error('Error submitting comment:', err);
-      setError(err.message || 'An error occurred while submitting the comment.');
+      
+      // Handle specific error messages from backend
+      let errorMessage = 'An error occurred while submitting the comment.';
+      if (err.response?.data?.message) {
+        errorMessage = err.response.data.message;
+      } else if (err.message) {
+        errorMessage = err.message;
+      }
+      
+      setError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -118,6 +127,7 @@ export default function CommentBox({
         year: 'numeric',
         month: 'long',
         day: 'numeric',
+        timeZone: 'Europe/Istanbul', // GMT+2
       });
     }
   };

@@ -326,10 +326,10 @@ public class TravelPlanService : ITravelPlanService
         return updated == null ? null : MapToDto(updated);
     }
 
-    public async Task<bool> DeleteAsync(int id, string userId)
+    public async Task<bool> DeleteAsync(int id, string userId, bool isAdmin = false)
     {
         var travelPlan = await _context.TravelPlans
-            .FirstOrDefaultAsync(tp => tp.TravelPlanID == id && tp.CreatorId == userId);
+            .FirstOrDefaultAsync(tp => tp.TravelPlanID == id && (isAdmin || tp.CreatorId == userId));
 
         if (travelPlan == null)
         {

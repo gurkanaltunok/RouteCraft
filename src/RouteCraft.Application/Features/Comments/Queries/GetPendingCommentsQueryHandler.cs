@@ -19,8 +19,9 @@ public class GetPendingCommentsQueryHandler : IRequestHandler<GetPendingComments
     {
         var pendingComments = new List<PendingCommentDto>();
 
-        // Get pending travel plan comments
+        // Get pending travel plan comments (ignore global query filter that only shows approved comments)
         var travelPlanComments = await _context.TravelPlanComments
+            .IgnoreQueryFilters()
             .Include(c => c.Author)
             .Include(c => c.TravelPlan)
             .Where(c => c.Status == CommentStatus.Pending && !c.IsDeleted)
@@ -45,8 +46,9 @@ public class GetPendingCommentsQueryHandler : IRequestHandler<GetPendingComments
             });
         }
 
-        // Get pending group comments
+        // Get pending group comments (ignore global query filter that only shows approved comments)
         var groupComments = await _context.GroupComments
+            .IgnoreQueryFilters()
             .Include(c => c.Author)
             .Include(c => c.Group)
             .Where(c => c.Status == CommentStatus.Pending && !c.IsDeleted)

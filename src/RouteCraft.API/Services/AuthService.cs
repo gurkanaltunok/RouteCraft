@@ -16,6 +16,7 @@ namespace RouteCraft.API.Services;
 public class AuthService : IAuthService
 {
     private readonly UserManager<AppUser> _userManager;
+    private readonly RoleManager<Role> _roleManager;
     private readonly SignInManager<AppUser> _signInManager;
     private readonly JwtSettings _jwtSettings;
     private readonly ApplicationDbContext _context;
@@ -24,6 +25,7 @@ public class AuthService : IAuthService
 
     public AuthService(
         UserManager<AppUser> userManager,
+        RoleManager<Role> roleManager,
         SignInManager<AppUser> signInManager,
         IOptions<JwtSettings> jwtOptions,
         ApplicationDbContext context,
@@ -31,6 +33,7 @@ public class AuthService : IAuthService
         ILogger<AuthService>? logger = null)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
         _signInManager = signInManager;
         _jwtSettings = jwtOptions.Value;
         _context = context;
@@ -90,6 +93,38 @@ public class AuthService : IAuthService
         
         if (result.Succeeded)
         {
+            // Ensure User role exists and assign to new user
+            var userRoleExistsInDb = await _roleManager.RoleExistsAsync("User");
+            if (!userRoleExistsInDb)
+            {
+                // Create User role with RoleID=1
+                var userRole = new Role { Name = "User", RoleID = 1 };
+                userRole.Id = "1";
+                userRole.NormalizedName = "USER";
+                await _roleManager.CreateAsync(userRole);
+            }
+            else
+            {
+                // Update existing User role to ensure RoleID=1
+                var userRole = await _roleManager.FindByNameAsync("User");
+                if (userRole != null && userRole.RoleID != 1)
+                {
+                    userRole.RoleID = 1;
+                    if (string.IsNullOrEmpty(userRole.Id))
+                    {
+                        userRole.Id = "1";
+                    }
+                    await _roleManager.UpdateAsync(userRole);
+                }
+            }
+            
+            // Add user to User role
+            var userRoleExists = await _userManager.IsInRoleAsync(user, "User");
+            if (!userRoleExists)
+            {
+                await _userManager.AddToRoleAsync(user, "User");
+            }
+
             // User registered successfully - email verification is optional and can be done from profile page
             response.Success = true;
             response.UserId = user.Id;
