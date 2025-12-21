@@ -9,7 +9,8 @@ class ApiClient {
 
   private async request<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    skipJsonContentType: boolean = false
   ): Promise<T> {
     // Get token FIRST and log it clearly
     const token = this.getToken();
@@ -33,8 +34,10 @@ class ApiClient {
     // Build headers object - START FRESH, don't merge with options.headers
     const headers: Record<string, string> = {};
     
-    // Set Content-Type
-    headers['Content-Type'] = 'application/json';
+    // Set Content-Type only if not skipping (for FormData)
+    if (!skipJsonContentType) {
+      headers['Content-Type'] = 'application/json';
+    }
     
     // Add Authorization header if token exists
     if (currentToken) {
@@ -105,10 +108,24 @@ class ApiClient {
         // 1. Token exists (we had a token but it was rejected)
         // 2. It's NOT an auth endpoint (login/register/verify can fail without invalidating existing token)
         // 3. It's NOT a notification endpoint (notifications might fail for other reasons)
+        // 4. It's NOT an AllowAnonymous endpoint (profile endpoints can work without auth)
         const currentToken = this.getToken();
         const isNotificationEndpoint = endpoint.includes('/api/notifications');
+        // AllowAnonymous endpoints - these can work without authentication
+        const isAllowAnonymousEndpoint = endpoint.includes('/api/follow/') && (
+                                         endpoint.includes('/profile') || 
+                                         endpoint.includes('/search') ||
+                                         endpoint.includes('/followers') ||
+                                         endpoint.includes('/following')
+                                        );
         
-        if (currentToken && !isAuthEndpoint && !isNotificationEndpoint) {
+        // Check if we're on a public page - never remove token on public pages
+        const isPublicPage = typeof window !== 'undefined' && (
+          window.location.pathname === '/discover' || 
+          window.location.pathname.startsWith('/profile/')
+        );
+        
+        if (currentToken && !isAuthEndpoint && !isNotificationEndpoint && !isAllowAnonymousEndpoint && !isPublicPage) {
           // Token exists but was rejected - might be expired or invalid
           // Try to get error details from response
           try {
@@ -130,11 +147,18 @@ class ApiClient {
             // If response is not JSON, be conservative and keep token
             console.warn('401 received but keeping token - cannot parse error response'); // Debug
           }
-        } else if (!currentToken && !isAuthEndpoint) {
-          // No token and not an auth endpoint - don't redirect automatically for favorites
+        } else if (isPublicPage) {
+          // On public pages, never remove token even if 401 is received
+          console.log('401 on public page - keeping token'); // Debug
+        } else if (!currentToken && !isAuthEndpoint && !isAllowAnonymousEndpoint) {
+          // No token and not an auth endpoint or AllowAnonymous endpoint
           // Let the component handle the error message
           console.warn('401 received but no token was sent'); // Debug
           // Don't redirect - let the component show error message
+        } else if (isAllowAnonymousEndpoint) {
+          // AllowAnonymous endpoints can return 401 if user is not authenticated
+          // This is normal - don't remove token or redirect
+          console.log('401 on AllowAnonymous endpoint - this is expected for unauthenticated users'); // Debug
         }
         
         // Get error message from response if available
@@ -297,6 +321,13 @@ class ApiClient {
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
     });
+  }
+
+  async postForm<T>(endpoint: string, formData: FormData): Promise<T> {
+    return this.request<T>(endpoint, {
+      method: 'POST',
+      body: formData,
+    }, true); // Skip JSON content type for FormData
   }
 
   async put<T>(endpoint: string, data?: any): Promise<T> {

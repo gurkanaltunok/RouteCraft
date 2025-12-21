@@ -9,6 +9,25 @@ import Sidebar from '@/app/components/Sidebar';
 import { groupsApi, GroupDto, UserGroupDto } from '@/lib/api/groups';
 import { followApi, UserProfileSummaryDto } from '@/lib/api/follow';
 import { groupEventsApi, GroupEventDto, CreateGroupEventDto } from '@/lib/api/groupEvents';
+import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import DeleteConfirmationModal from '@/app/components/DeleteConfirmationModal';
+
+const routeTypeLabels: Record<number, string> = {
+  1: 'Trip',
+  2: 'Hiking',
+};
+
+const difficultyLabels: Record<number, string> = {
+  1: 'Easy',
+  2: 'Medium',
+  3: 'Hard',
+};
+
+const difficultyColors: Record<number, string> = {
+  1: 'bg-green-100 text-green-700',
+  2: 'bg-yellow-100 text-yellow-700',
+  3: 'bg-red-100 text-red-700',
+};
 
 export default function GroupDetailPage() {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
@@ -28,6 +47,9 @@ export default function GroupDetailPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<UserProfileSummaryDto[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [invitedUserIds, setInvitedUserIds] = useState<Set<string>>(new Set()); // Track invited users
+  const [travelPlans, setTravelPlans] = useState<TravelPlanDto[]>([]);
+  const [isLoadingTravelPlans, setIsLoadingTravelPlans] = useState(false);
   
   // Create event form state
   const [eventForm, setEventForm] = useState<CreateGroupEventDto>({
@@ -36,12 +58,21 @@ export default function GroupDetailPage() {
     description: '',
     eventDate: '',
     endDate: null,
-    location: null,
-    latitude: null,
-    longitude: null,
-    maxParticipants: null,
+    travelPlanID: 0,
   });
   const [isCreatingEvent, setIsCreatingEvent] = useState(false);
+  const [showLeaveConfirmModal, setShowLeaveConfirmModal] = useState(false);
+  const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showEditEventModal, setShowEditEventModal] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<GroupEventDto | null>(null);
+  const [showDeleteEventConfirmModal, setShowDeleteEventConfirmModal] = useState(false);
+  const [deletingEventId, setDeletingEventId] = useState<number | null>(null);
+  const [isDeletingEvent, setIsDeletingEvent] = useState(false);
+  const [isUpdatingEvent, setIsUpdatingEvent] = useState(false);
+  const [showRemoveMemberModal, setShowRemoveMemberModal] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState<{ id: string; name: string } | null>(null);
+  const [isRemovingMember, setIsRemovingMember] = useState(false);
 
   // Auth check
   useEffect(() => {
@@ -58,6 +89,13 @@ export default function GroupDetailPage() {
     }
   }, [isAuthenticated, groupId]);
 
+  // Load travel plans when event modal opens
+  useEffect(() => {
+    if (showCreateEventModal && isAuthenticated) {
+      loadTravelPlans();
+    }
+  }, [showCreateEventModal, isAuthenticated]);
+
   const loadGroupDetails = async () => {
     try {
       setIsLoading(true);
@@ -71,10 +109,9 @@ export default function GroupDetailPage() {
       setMembers(membersData);
       setEvents(eventsData);
       
-      // Check if current user is admin (first member is admin)
-      if (membersData.length > 0 && user?.userId) {
-        const firstMember = membersData[0];
-        setIsAdmin(firstMember.userID === user.userId);
+      // Check if current user is creator (admin)
+      if (groupData && user?.userId) {
+        setIsAdmin(groupData.creatorId === user.userId);
       }
     } catch (error: any) {
       console.error('Error loading group details:', error);
@@ -82,6 +119,21 @@ export default function GroupDetailPage() {
       router.push('/groups');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadTravelPlans = async () => {
+    try {
+      setIsLoadingTravelPlans(true);
+      // Load all travel plans (both user's own and others')
+      const allPlans = await travelPlansApi.getAll();
+      setTravelPlans(allPlans);
+    } catch (error: any) {
+      console.error('Error loading travel plans:', error);
+      showToast('Error loading routes. Please try again.', 'error');
+      setTravelPlans([]);
+    } finally {
+      setIsLoadingTravelPlans(false);
     }
   };
 
@@ -101,6 +153,20 @@ export default function GroupDetailPage() {
     } catch (error: any) {
       console.error('Error leaving group:', error);
       showToast(error.message || 'An error occurred while leaving the group', 'error');
+    }
+  };
+
+  const handleDeleteGroup = async () => {
+    try {
+      setIsDeleting(true);
+      await groupsApi.delete(groupId);
+      showToast('Group deleted successfully', 'success');
+      router.push('/groups');
+    } catch (error: any) {
+      console.error('Error deleting group:', error);
+      showToast(error.message || 'An error occurred while deleting the group', 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -144,17 +210,18 @@ export default function GroupDetailPage() {
   const handleInviteUser = async (userId: string) => {
     try {
       await groupsApi.invite(groupId, userId);
-      showToast('Invitation sent successfully', 'success');
-      setSearchQuery('');
-      setSearchResults([]);
+      showToast('Invitation sent successfully! The user will receive a notification.', 'success');
+      // Add user to invited list
+      setInvitedUserIds(prev => new Set(prev).add(userId));
     } catch (error: any) {
       console.error('Error inviting user:', error);
-      showToast(error.message || 'Error sending invitation', 'error');
+      const errorMessage = error.message || 'Error sending invitation';
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleCreateEvent = async () => {
-    if (!eventForm.title.trim() || !eventForm.eventDate) {
+    if (!eventForm.title.trim() || !eventForm.eventDate || !eventForm.travelPlanID) {
       showToast('Please fill in all required fields', 'error');
       return;
     }
@@ -173,10 +240,7 @@ export default function GroupDetailPage() {
         description: '',
         eventDate: '',
         endDate: null,
-        location: null,
-        latitude: null,
-        longitude: null,
-        maxParticipants: null,
+        travelPlanID: 0,
       });
       loadGroupDetails();
     } catch (error: any) {
@@ -206,6 +270,87 @@ export default function GroupDetailPage() {
     } catch (error: any) {
       console.error('Error leaving event:', error);
       showToast(error.message || 'Error leaving event', 'error');
+    }
+  };
+
+  const handleEditEvent = (event: GroupEventDto) => {
+    setEditingEvent(event);
+    setEventForm({
+      groupID: groupId,
+      title: event.title,
+      description: event.description || '',
+      eventDate: new Date(event.eventDate).toISOString().slice(0, 16),
+      endDate: event.endDate ? new Date(event.endDate).toISOString().slice(0, 16) : null,
+      travelPlanID: event.travelPlanID,
+    });
+    setShowEditEventModal(true);
+  };
+
+  const handleUpdateEvent = async () => {
+    if (!editingEvent || !eventForm.title.trim() || !eventForm.eventDate || !eventForm.travelPlanID) {
+      showToast('Please fill in all required fields', 'error');
+      return;
+    }
+
+    try {
+      setIsUpdatingEvent(true);
+      await groupEventsApi.updateEvent(editingEvent.groupEventID, {
+        ...eventForm,
+        groupID: groupId,
+      });
+      showToast('Event updated successfully', 'success');
+      setShowEditEventModal(false);
+      setEditingEvent(null);
+      setEventForm({
+        groupID: groupId,
+        title: '',
+        description: '',
+        eventDate: '',
+        endDate: null,
+        travelPlanID: 0,
+      });
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error updating event:', error);
+      showToast(error.message || 'Error updating event', 'error');
+    } finally {
+      setIsUpdatingEvent(false);
+    }
+  };
+
+  const handleDeleteEvent = async () => {
+    if (!deletingEventId) return;
+
+    try {
+      setIsDeletingEvent(true);
+      await groupEventsApi.deleteEvent(deletingEventId);
+      showToast('Event deleted successfully', 'success');
+      setShowDeleteEventConfirmModal(false);
+      setDeletingEventId(null);
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error deleting event:', error);
+      showToast(error.message || 'Error deleting event', 'error');
+    } finally {
+      setIsDeletingEvent(false);
+    }
+  };
+
+  const handleRemoveMember = async () => {
+    if (!memberToRemove) return;
+
+    try {
+      setIsRemovingMember(true);
+      await groupsApi.removeMember(groupId, memberToRemove.id);
+      showToast('Member removed successfully', 'success');
+      setShowRemoveMemberModal(false);
+      setMemberToRemove(null);
+      loadGroupDetails();
+    } catch (error: any) {
+      console.error('Error removing member:', error);
+      showToast(error.message || 'Error removing member', 'error');
+    } finally {
+      setIsRemovingMember(false);
     }
   };
 
@@ -247,13 +392,13 @@ export default function GroupDetailPage() {
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
             {/* Header with Back Button */}
             <div className="mb-8">
               <div className="flex items-center gap-4 mb-4">
                 <button
                   onClick={handleBack}
-                  className="flex items-center gap-2 px-4 py-2 text-[#1C4633] hover:bg-[#1C4633]/10 rounded-lg transition-colors"
+                  className="flex items-center justify-center w-10 h-10 text-[#1C4633] hover:bg-[#1C4633]/10 rounded-lg transition-colors"
                   aria-label="Go back"
                 >
                   <svg
@@ -269,10 +414,9 @@ export default function GroupDetailPage() {
                       d="M15 19l-7-7 7-7"
                     />
                   </svg>
-                  <span className="font-medium">Back</span>
                 </button>
+                <h1 className="text-3xl font-bold text-[#1C4633]">{group.name}</h1>
               </div>
-              <h1 className="text-3xl font-bold text-[#1C4633] mb-2">{group.name}</h1>
               {group.description && (
                 <p className="text-gray-600 mb-4">{group.description}</p>
               )}
@@ -293,57 +437,68 @@ export default function GroupDetailPage() {
                   </svg>
                   {group.memberCount} members
                 </span>
-                {group.activityTypeName && (
-                  <span className="px-3 py-1 bg-[#1C4633]/10 text-[#1C4633] rounded-full">
-                    {group.activityTypeName}
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  group.isPublic 
+                    ? 'bg-green-100 text-green-700' 
+                    : 'bg-gray-100 text-gray-700'
+                }`}>
+                  {group.isPublic ? 'Public' : 'Private'}
+                </span>
+                {isAdmin && (
+                  <span className="flex items-center gap-1.5 text-xs text-gray-600">
+                    <svg
+                      className="w-4 h-4 text-[#DA922B]"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                      />
+                    </svg>
+                    Admin
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Admin Badge */}
-            {isAdmin && (
-              <div className="mb-6 p-4 bg-[#DA922B]/10 border border-[#DA922B] rounded-lg">
-                <div className="flex items-center gap-2">
-                  <svg
-                    className="w-5 h-5 text-[#DA922B]"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"
-                    />
-                  </svg>
-                  <span className="font-semibold text-[#DA922B]">You are the administrator of this group</span>
-                </div>
-              </div>
-            )}
-
             {/* Action Buttons */}
-            <div className="mb-6 flex gap-4">
+            <div className="mb-6 flex gap-4 items-center">
               {isAdmin && (
                 <button
                   onClick={() => setShowAddMembersModal(true)}
-                  className="px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-colors font-medium"
+                  className="px-6 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg font-medium flex items-center gap-2"
                 >
-                  Add Members
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Invite Members
                 </button>
               )}
               {isMember ? (
-                <button
-                  onClick={handleLeaveGroup}
-                  className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium"
-                >
-                  Leave Group
-                </button>
+                isAdmin ? (
+                  <button
+                    onClick={() => setShowDeleteConfirmModal(true)}
+                    disabled={isDeleting}
+                    className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isDeleting ? 'Deleting...' : 'Delete Group'}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowLeaveConfirmModal(true)}
+                    className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg font-medium"
+                  >
+                    Leave Group
+                  </button>
+                )
               ) : (
                 <button
                   onClick={handleJoinGroup}
-                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
+                  className="px-6 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg font-medium"
                 >
                   Join Group
                 </button>
@@ -354,10 +509,10 @@ export default function GroupDetailPage() {
             <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-6 mb-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold text-[#1C4633]">Events ({events.length})</h2>
-                {isMember && (
+                {isAdmin && (
                   <button
                     onClick={() => setShowCreateEventModal(true)}
-                    className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-colors font-medium flex items-center gap-2"
+                    className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg font-medium flex items-center gap-2"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -374,7 +529,7 @@ export default function GroupDetailPage() {
                   {events.map((event) => (
                     <div
                       key={event.groupEventID}
-                      className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                      className="bg-white border-2 border-[#1C4633]/10 rounded-xl p-5 hover:border-[#1C4633]/30 hover:shadow-lg transition-all"
                     >
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex-1">
@@ -382,7 +537,7 @@ export default function GroupDetailPage() {
                           {event.description && (
                             <p className="text-gray-600 mb-2">{event.description}</p>
                           )}
-                          <div className="space-y-1 text-sm text-gray-600">
+                          <div className="space-y-2 text-sm text-gray-600">
                             <div className="flex items-center gap-2">
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -392,49 +547,93 @@ export default function GroupDetailPage() {
                                 <span> - {formatDate(event.endDate)}</span>
                               )}
                             </div>
-                            {event.location && (
-                              <div className="flex items-center gap-2">
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                                <span>{event.location}</span>
+                            {event.travelPlanTitle && (
+                              <div className="bg-gradient-to-br from-[#1C4633]/5 to-[#DA922B]/5 rounded-xl p-4 border-2 border-[#1C4633]/20 hover:border-[#1C4633]/30 transition-all">
+                                <div className="flex items-start justify-between gap-4">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <div className="p-2 bg-[#1C4633]/10 rounded-lg">
+                                        <svg className="w-5 h-5 text-[#1C4633]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                                        </svg>
+                                      </div>
+                                      <h4 className="font-bold text-lg text-[#1C4633] truncate">{event.travelPlanTitle}</h4>
+                                    </div>
+                                    {event.travelPlanDescription && (
+                                      <p className="text-sm text-gray-700 mb-3 leading-relaxed line-clamp-3">{event.travelPlanDescription}</p>
+                                    )}
+                                  </div>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      router.push(`/routes/${event.travelPlanID}`);
+                                    }}
+                                    className="px-4 py-2 bg-[#1C4633] text-white text-sm font-semibold rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg whitespace-nowrap flex items-center gap-2"
+                                  >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    View Route
+                                  </button>
+                                </div>
                               </div>
                             )}
                             <div className="flex items-center gap-2">
                               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                               </svg>
-                              <span>
-                                {event.currentParticipants}
-                                {event.maxParticipants ? ` / ${event.maxParticipants}` : ''} participants
-                              </span>
+                              <span>{event.currentParticipants} participants</span>
                             </div>
                             <div className="text-xs text-gray-500">
                               Created by {event.createdByUserName}
                             </div>
                           </div>
                         </div>
-                        {isMember && (
-                          <div className="ml-4">
-                            {event.isUserParticipating ? (
+                        <div className="ml-4 flex items-center gap-2">
+                          {event.createdByUserId === user?.userId && (
+                            <>
+                              <button
+                                onClick={() => handleEditEvent(event)}
+                                className="px-4 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg text-sm font-medium flex items-center gap-1.5"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setDeletingEventId(event.groupEventID);
+                                  setShowDeleteEventConfirmModal(true);
+                                }}
+                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg text-sm font-medium flex items-center gap-1.5"
+                              >
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                Delete
+                              </button>
+                            </>
+                          )}
+                          {isMember && (
+                            event.isUserParticipating ? (
                               <button
                                 onClick={() => handleLeaveEvent(event.groupEventID)}
-                                className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm font-medium"
+                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg text-sm font-medium"
                               >
                                 Leave
                               </button>
                             ) : (
                               <button
                                 onClick={() => handleJoinEvent(event.groupEventID)}
-                                disabled={event.maxParticipants !== null && event.currentParticipants >= event.maxParticipants}
-                                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg text-sm font-medium"
                               >
                                 Join
                               </button>
-                            )}
-                          </div>
-                        )}
+                            )
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -449,16 +648,18 @@ export default function GroupDetailPage() {
                 <p className="text-gray-600">No members in this group yet.</p>
               ) : (
                 <div className="space-y-4">
-                  {members.map((member, index) => {
+                  {members.map((member) => {
                     const isCurrentUser = member.userID === user?.userId;
-                    const isMemberAdmin = index === 0; // First member is admin
+                    const isMemberAdmin = member.userID === group?.creatorId;
+                    const canRemove = isAdmin && !isCurrentUser && !isMemberAdmin;
                     
                     return (
                       <div
                         key={member.userID}
-                        className={`flex items-center gap-4 p-4 rounded-lg ${
+                        className={`flex items-center gap-4 p-4 rounded-lg cursor-pointer hover:bg-[#1C4633]/10 transition-colors ${
                           isCurrentUser ? 'bg-[#1C4633]/5 border-2 border-[#1C4633]' : 'bg-gray-50'
                         }`}
+                        onClick={() => router.push(`/profile/${member.userID}`)}
                       >
                         {/* Avatar */}
                         <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
@@ -486,6 +687,24 @@ export default function GroupDetailPage() {
                             <p className="text-sm text-gray-600 truncate">{member.userEmail}</p>
                           )}
                         </div>
+
+                        {/* Remove Button - Only for admin, not for current user or group creator */}
+                        {canRemove && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation(); // Prevent card click
+                              setMemberToRemove({ id: member.userID, name: member.userName || 'this member' });
+                              setShowRemoveMemberModal(true);
+                            }}
+                            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg text-sm font-medium flex items-center gap-1.5"
+                            title="Remove member from group"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            Remove
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -493,20 +712,27 @@ export default function GroupDetailPage() {
               )}
             </div>
 
-            {/* Add Members Modal */}
+            {/* Invite Members Modal */}
             {showAddMembersModal && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
+              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto border border-[#1C4633]/20">
                   <div className="p-6">
-                    <div className="flex justify-between items-center mb-4">
-                      <h2 className="text-2xl font-bold text-[#1C4633]">Add Members</h2>
+                    <div className="flex justify-between items-start mb-6">
+                      <div>
+                        <h2 className="text-2xl font-bold text-[#1C4633] mb-1">Invite Members</h2>
+                        <p className="text-gray-600 text-sm">
+                          {group?.isPublic 
+                            ? 'Search for users and invite them to join this group'
+                            : 'Only you can invite members to this private group'}
+                        </p>
+                      </div>
                       <button
                         onClick={() => {
                           setShowAddMembersModal(false);
                           setSearchQuery('');
                           setSearchResults([]);
                         }}
-                        className="text-gray-500 hover:text-gray-700"
+                        className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full p-2 transition-colors"
                       >
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -515,63 +741,123 @@ export default function GroupDetailPage() {
                     </div>
 
                     {/* Search Bar */}
-                    <div className="mb-4">
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        onKeyDown={async (e) => {
-                          if (e.key === 'Enter' && searchQuery.trim().length >= 1) {
-                            await handleSearchUsers();
-                          }
-                        }}
-                        placeholder="Search by username or email..."
-                        className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none"
-                      />
+                    <div className="mb-6">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          onKeyDown={async (e) => {
+                            if (e.key === 'Enter' && searchQuery.trim().length >= 1) {
+                              await handleSearchUsers();
+                            }
+                          }}
+                          placeholder="Search by username or email..."
+                          className="w-full px-4 py-3 pl-12 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
+                          autoFocus
+                        />
+                        <svg
+                          className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-[#1C4633]"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                      </div>
                       <button
                         onClick={handleSearchUsers}
                         disabled={searchQuery.trim().length < 1 || isSearching}
-                        className="mt-2 w-full px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="mt-3 w-full px-4 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg font-medium"
                       >
-                        {isSearching ? 'Searching...' : 'Search'}
+                        {isSearching ? (
+                          <span className="flex items-center justify-center gap-2">
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                            Searching...
+                          </span>
+                        ) : (
+                          'Search Users'
+                        )}
                       </button>
                     </div>
 
                     {/* Search Results */}
                     {searchResults.length > 0 && (
-                      <div className="space-y-2">
-                        <h3 className="font-semibold text-gray-700">Search Results:</h3>
-                        {searchResults
-                          .filter(u => !members.some(m => m.userID === u.userId))
-                          .map((user) => (
-                            <div
-                              key={user.userId}
-                              className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-                            >
-                              <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-[#1C4633]/20 flex items-center justify-center">
-                                  <span className="text-[#1C4633] font-bold">
-                                    {user.userName[0]?.toUpperCase() || 'U'}
-                                  </span>
-                                </div>
-                                <div>
-                                  <p className="font-medium text-gray-900">{user.userName}</p>
-                                  <p className="text-sm text-gray-500">{user.email}</p>
-                                </div>
-                              </div>
-                              <button
-                                onClick={() => handleInviteUser(user.userId)}
-                                className="px-4 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 text-sm font-medium"
+                      <div className="space-y-3">
+                        <h3 className="font-semibold text-gray-700 text-lg">Search Results</h3>
+                        <div className="space-y-2 max-h-96 overflow-y-auto">
+                          {searchResults
+                            .filter(u => !members.some(m => m.userID === u.userId) && u.userId !== user?.userId)
+                            .map((user) => (
+                              <div
+                                key={user.userId}
+                                className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors border border-gray-200"
                               >
-                                Invite
-                              </button>
+                                <div className="flex items-center gap-4 flex-1">
+                                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center text-white font-bold text-lg shadow-md">
+                                    {user.userName?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="font-medium text-gray-900 truncate">{user.userName || 'Unknown User'}</p>
+                                    <p className="text-sm text-gray-500 truncate">{user.email}</p>
+                                    {user.bio && (
+                                      <p className="text-xs text-gray-400 mt-1 truncate">{user.bio}</p>
+                                    )}
+                                  </div>
+                                </div>
+                                {invitedUserIds.has(user.userId) ? (
+                                  <button
+                                    disabled
+                                    className="ml-4 px-5 py-2 bg-gray-300 text-gray-600 rounded-lg text-sm font-medium whitespace-nowrap flex items-center gap-2 cursor-not-allowed"
+                                  >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    Invite Sent
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleInviteUser(user.userId)}
+                                    className="ml-4 px-5 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 text-sm font-medium transition-all shadow-md hover:shadow-lg whitespace-nowrap flex items-center gap-2"
+                                  >
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                    </svg>
+                                    Invite
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          {searchResults.filter(u => !members.some(m => m.userID === u.userId) && u.userId !== user?.userId).length === 0 && (
+                            <div className="text-center py-8 text-gray-500">
+                              <svg className="w-16 h-16 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                              </svg>
+                              <p>All found users are already members of this group</p>
                             </div>
-                          ))}
+                          )}
+                        </div>
                       </div>
                     )}
 
                     {searchQuery.trim().length >= 1 && searchResults.length === 0 && !isSearching && (
-                      <p className="text-gray-500 text-center py-4">No users found. Try a different search term.</p>
+                      <div className="text-center py-12 text-gray-500">
+                        <svg className="w-16 h-16 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <p className="text-lg font-medium mb-2">No users found</p>
+                        <p className="text-sm">Try a different search term</p>
+                      </div>
+                    )}
+
+                    {searchQuery.trim().length === 0 && searchResults.length === 0 && (
+                      <div className="text-center py-12 text-gray-500">
+                        <svg className="w-16 h-16 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <p className="text-lg font-medium mb-2">Search for users to invite</p>
+                        <p className="text-sm">Enter a username or email address above</p>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -594,13 +880,10 @@ export default function GroupDetailPage() {
                             description: '',
                             eventDate: '',
                             endDate: null,
-                            location: null,
-                            latitude: null,
-                            longitude: null,
-                            maxParticipants: null,
+                            travelPlanID: 0,
                           });
                         }}
-                        className="text-gray-500 hover:text-gray-700"
+                        className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full p-2 transition-colors"
                       >
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -608,95 +891,166 @@ export default function GroupDetailPage() {
                       </button>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-6">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Title <span className="text-red-500">*</span>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Event Title <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
                           value={eventForm.title}
                           onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
-                          placeholder="Event title"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                          placeholder="e.g., Weekend Hiking Trip to Mount X"
+                          className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
                           required
+                          autoFocus
                         />
                       </div>
 
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
                           Description
                         </label>
                         <textarea
                           value={eventForm.description}
                           onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
-                          placeholder="Event description"
+                          placeholder="Describe the event, meeting point, what to bring, etc..."
                           rows={4}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                          className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 resize-none"
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Select Route <span className="text-red-500">*</span>
+                        </label>
+                        <p className="text-xs text-gray-500 mb-3">
+                          Choose a route that the group will follow for this event
+                        </p>
+                        {isLoadingTravelPlans ? (
+                          <div className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 flex items-center justify-center">
+                            <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#1C4633]"></div>
+                            <span className="ml-2 text-gray-600">Loading routes...</span>
+                          </div>
+                        ) : travelPlans.length === 0 ? (
+                          <div className="w-full px-4 py-3 border border-yellow-300 rounded-lg bg-yellow-50 text-yellow-800 text-sm">
+                            No routes available. Please create a route first.
+                          </div>
+                        ) : (
+                          <div className="space-y-2 max-h-80 overflow-y-auto border border-[#1C4633]/30 rounded-lg p-2">
+                            {travelPlans.map((plan) => (
+                              <label
+                                key={plan.travelPlanID}
+                                className={`flex items-start p-4 cursor-pointer rounded-lg border-2 transition-all hover:bg-gray-50 ${
+                                  eventForm.travelPlanID === plan.travelPlanID
+                                    ? 'border-[#1C4633] bg-[#1C4633]/5'
+                                    : 'border-transparent hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="travelPlan"
+                                  value={plan.travelPlanID}
+                                  checked={eventForm.travelPlanID === plan.travelPlanID}
+                                  onChange={(e) => setEventForm({ ...eventForm, travelPlanID: parseInt(e.target.value) })}
+                                  className="mt-1 mr-4 text-[#1C4633] focus:ring-[#1C4633]"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h4 className="font-semibold text-gray-900">{plan.title}</h4>
+                                    {plan.creatorId === user?.userId && (
+                                      <span className="px-2 py-0.5 bg-[#1C4633] text-white text-xs font-semibold rounded">
+                                        My Route
+                                      </span>
+                                    )}
+                                  </div>
+                                  {plan.description && (
+                                    <p className="text-sm text-gray-600 mb-2 line-clamp-2">{plan.description}</p>
+                                  )}
+                                  <div className="flex items-center gap-3 flex-wrap text-xs text-gray-500">
+                                    <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded font-medium">
+                                      {routeTypeLabels[plan.type] || 'Unknown'}
+                                    </span>
+                                    <span className={`px-2 py-1 rounded font-medium ${difficultyColors[plan.difficulty] || 'bg-gray-100 text-gray-700'}`}>
+                                      {difficultyLabels[plan.difficulty] || 'Unknown'}
+                                    </span>
+                                    {plan.totalDistanceInMeters && (
+                                      <span className="flex items-center gap-1">
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                        </svg>
+                                        {(plan.totalDistanceInMeters / 1000).toFixed(1)} km
+                                      </span>
+                                    )}
+                                    <span>by {plan.creatorName}</span>
+                                    {plan.averageRating > 0 && (
+                                      <span className="flex items-center gap-1">
+                                        <svg className="w-3.5 h-3.5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                        {plan.averageRating.toFixed(1)} ({plan.totalRatings})
+                                      </span>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      window.open(`/routes/${plan.travelPlanID}`, '_blank');
+                                    }}
+                                    className="mt-2 text-xs text-[#1C4633] hover:text-[#1C4633]/80 hover:underline font-medium"
+                                  >
+                                    View route details →
+                                  </button>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Event Date <span className="text-red-500">*</span>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Event Date & Time <span className="text-red-500">*</span>
                           </label>
                           <input
                             type="datetime-local"
                             value={eventForm.eventDate}
                             onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                            className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
                             required
                           />
                         </div>
 
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            End Date (Optional)
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            End Date & Time (Optional)
                           </label>
                           <input
                             type="datetime-local"
                             value={eventForm.endDate || ''}
                             onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value || null })}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                            className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
                           />
                         </div>
                       </div>
 
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Location
-                        </label>
-                        <input
-                          type="text"
-                          value={eventForm.location || ''}
-                          onChange={(e) => setEventForm({ ...eventForm, location: e.target.value || null })}
-                          placeholder="Event location"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Max Participants (Optional)
-                        </label>
-                        <input
-                          type="number"
-                          value={eventForm.maxParticipants || ''}
-                          onChange={(e) => setEventForm({ ...eventForm, maxParticipants: e.target.value ? parseInt(e.target.value) : null })}
-                          placeholder="Leave empty for unlimited"
-                          min="1"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-                        />
-                      </div>
-
-                      <div className="flex gap-4 pt-4">
+                      <div className="flex gap-3 pt-4 border-t border-gray-200">
                         <button
                           onClick={handleCreateEvent}
-                          disabled={isCreatingEvent}
-                          className="flex-1 px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                          disabled={isCreatingEvent || !eventForm.travelPlanID}
+                          className="flex-1 px-6 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg font-medium"
                         >
-                          {isCreatingEvent ? 'Creating...' : 'Create Event'}
+                          {isCreatingEvent ? (
+                            <span className="flex items-center justify-center gap-2">
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                              Creating...
+                            </span>
+                          ) : (
+                            'Create Event'
+                          )}
                         </button>
                         <button
                           onClick={() => {
@@ -707,10 +1061,7 @@ export default function GroupDetailPage() {
                               description: '',
                               eventDate: '',
                               endDate: null,
-                              location: null,
-                              latitude: null,
-                              longitude: null,
-                              maxParticipants: null,
+                              travelPlanID: 0,
                             });
                           }}
                           className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
@@ -726,6 +1077,270 @@ export default function GroupDetailPage() {
           </div>
         </main>
       </div>
+
+      {/* Leave Group Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={showLeaveConfirmModal}
+        onClose={() => setShowLeaveConfirmModal(false)}
+        onConfirm={handleLeaveGroup}
+        title="Leave Group"
+        message="Are you sure you want to leave this group? You will need to be invited again to rejoin."
+        itemName={group?.name}
+        confirmButtonText="Leave"
+        confirmButtonColor="orange"
+      />
+
+      {/* Delete Group Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={showDeleteConfirmModal}
+        onClose={() => setShowDeleteConfirmModal(false)}
+        onConfirm={handleDeleteGroup}
+        title="Delete Group"
+        message="Are you sure you want to delete this group? This action cannot be undone. All events and members will be removed."
+        itemName={group?.name}
+      />
+
+      {/* Edit Event Modal */}
+      {showEditEventModal && editingEvent && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-[#1C4633]/20">
+            <div className="p-6">
+              <div className="flex justify-between items-start mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#1C4633] mb-1">Edit Event</h2>
+                  <p className="text-gray-600 text-sm">Update event details</p>
+                </div>
+                <button
+                  onClick={() => {
+                    setShowEditEventModal(false);
+                    setEditingEvent(null);
+                    setEventForm({
+                      groupID: groupId,
+                      title: '',
+                      description: '',
+                      eventDate: '',
+                      endDate: null,
+                      travelPlanID: 0,
+                    });
+                  }}
+                  className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full p-2 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Event Title <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={eventForm.title}
+                    onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                    placeholder="e.g., Weekend Hiking Trip to Mount X"
+                    className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Description
+                  </label>
+                  <textarea
+                    value={eventForm.description}
+                    onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+                    placeholder="Describe the event, meeting point, what to bring, etc..."
+                    rows={4}
+                    className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Select Route <span className="text-red-500">*</span>
+                  </label>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Choose a route that the group will follow for this event
+                  </p>
+                  {isLoadingTravelPlans ? (
+                    <div className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#1C4633]"></div>
+                      <span className="ml-2 text-gray-600">Loading routes...</span>
+                    </div>
+                  ) : travelPlans.length === 0 ? (
+                    <div className="w-full px-4 py-3 border border-yellow-300 rounded-lg bg-yellow-50 text-yellow-800 text-sm">
+                      No routes available. Please create a route first.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-80 overflow-y-auto border border-[#1C4633]/30 rounded-lg p-2">
+                      {travelPlans.map((plan) => (
+                        <label
+                          key={plan.travelPlanID}
+                          className={`flex items-start p-4 cursor-pointer rounded-lg border-2 transition-all hover:bg-gray-50 ${
+                            eventForm.travelPlanID === plan.travelPlanID
+                              ? 'border-[#1C4633] bg-[#1C4633]/5'
+                              : 'border-transparent hover:border-gray-300'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="travelPlanEdit"
+                            value={plan.travelPlanID}
+                            checked={eventForm.travelPlanID === plan.travelPlanID}
+                            onChange={(e) => setEventForm({ ...eventForm, travelPlanID: parseInt(e.target.value) })}
+                            className="mt-1 mr-4 text-[#1C4633] focus:ring-[#1C4633]"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-semibold text-gray-900">{plan.title}</h4>
+                              {plan.creatorId === user?.userId && (
+                                <span className="px-2 py-0.5 bg-[#1C4633] text-white text-xs font-semibold rounded">
+                                  My Route
+                                </span>
+                              )}
+                            </div>
+                            {plan.description && (
+                              <p className="text-sm text-gray-600 mb-2 line-clamp-2">{plan.description}</p>
+                            )}
+                            <div className="flex items-center gap-3 flex-wrap text-xs text-gray-500">
+                              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded font-medium">
+                                {routeTypeLabels[plan.type] || 'Unknown'}
+                              </span>
+                              <span className={`px-2 py-1 rounded font-medium ${difficultyColors[plan.difficulty] || 'bg-gray-100 text-gray-700'}`}>
+                                {difficultyLabels[plan.difficulty] || 'Unknown'}
+                              </span>
+                              {plan.totalDistanceInMeters && (
+                                <span className="flex items-center gap-1">
+                                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                  </svg>
+                                  {(plan.totalDistanceInMeters / 1000).toFixed(1)} km
+                                </span>
+                              )}
+                              <span>by {plan.creatorName}</span>
+                              {plan.averageRating > 0 && (
+                                <span className="flex items-center gap-1">
+                                  <svg className="w-3.5 h-3.5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                  </svg>
+                                  {plan.averageRating.toFixed(1)} ({plan.totalRatings})
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                window.open(`/routes/${plan.travelPlanID}`, '_blank');
+                              }}
+                              className="mt-2 text-xs text-[#1C4633] hover:text-[#1C4633]/80 hover:underline font-medium"
+                            >
+                              View route details →
+                            </button>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Event Date & Time <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={eventForm.eventDate}
+                      onChange={(e) => setEventForm({ ...eventForm, eventDate: e.target.value })}
+                      className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      End Date & Time (Optional)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={eventForm.endDate || ''}
+                      onChange={(e) => setEventForm({ ...eventForm, endDate: e.target.value || null })}
+                      className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-4 border-t border-gray-200">
+                  <button
+                    onClick={handleUpdateEvent}
+                    disabled={isUpdatingEvent || !eventForm.travelPlanID}
+                    className="flex-1 px-6 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg font-medium"
+                  >
+                    {isUpdatingEvent ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Updating...
+                      </span>
+                    ) : (
+                      'Update Event'
+                    )}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowEditEventModal(false);
+                      setEditingEvent(null);
+                      setEventForm({
+                        groupID: groupId,
+                        title: '',
+                        description: '',
+                        eventDate: '',
+                        endDate: null,
+                        travelPlanID: 0,
+                      });
+                    }}
+                    className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Event Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={showDeleteEventConfirmModal}
+        onClose={() => {
+          setShowDeleteEventConfirmModal(false);
+          setDeletingEventId(null);
+        }}
+        onConfirm={handleDeleteEvent}
+        title="Delete Event"
+        message="Are you sure you want to delete this event? This action cannot be undone."
+        itemName={events.find(e => e.groupEventID === deletingEventId)?.title}
+      />
+
+      {/* Remove Member Confirmation Modal */}
+      <DeleteConfirmationModal
+        isOpen={showRemoveMemberModal}
+        onClose={() => {
+          setShowRemoveMemberModal(false);
+          setMemberToRemove(null);
+        }}
+        onConfirm={handleRemoveMember}
+        title="Remove Member"
+        message="Are you sure you want to remove this member from the group? They will need to be invited again to rejoin."
+        itemName={memberToRemove?.name}
+      />
     </div>
   );
 }

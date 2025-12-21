@@ -7,6 +7,8 @@ interface DeleteConfirmationModalProps {
   title: string;
   message: string;
   itemName?: string;
+  confirmButtonText?: string;
+  confirmButtonColor?: 'red' | 'orange' | 'blue';
 }
 
 export default function DeleteConfirmationModal({
@@ -16,7 +18,14 @@ export default function DeleteConfirmationModal({
   title,
   message,
   itemName,
+  confirmButtonText = 'Delete',
+  confirmButtonColor = 'red',
 }: DeleteConfirmationModalProps) {
+  const buttonColorClasses = {
+    red: 'bg-red-600 hover:bg-red-700',
+    orange: 'bg-orange-600 hover:bg-orange-700',
+    blue: 'bg-blue-600 hover:bg-blue-700',
+  };
   if (!isOpen) return null;
 
   const handleConfirm = async () => {
@@ -70,9 +79,9 @@ export default function DeleteConfirmationModal({
           </button>
           <button
             onClick={handleConfirm}
-            className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-medium"
+            className={`flex-1 px-4 py-2.5 text-white rounded-lg transition-colors font-medium ${buttonColorClasses[confirmButtonColor]}`}
           >
-            Delete
+            {confirmButtonText}
           </button>
         </div>
       </div>

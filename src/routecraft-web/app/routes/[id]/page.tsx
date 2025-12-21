@@ -227,10 +227,31 @@ function RouteDetailPageContent() {
             <div className="max-w-7xl mx-auto">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
-                  <h1 className="text-3xl font-bold text-[#1C4633] mb-2">
-                    {travelPlan.title}
-                  </h1>
-                  <p className="text-gray-600 mb-4">{travelPlan.description || 'No description'}</p>
+                  <div className="flex items-center gap-4 mb-2">
+                    <button
+                      onClick={() => router.back()}
+                      className="flex items-center justify-center w-10 h-10 text-[#1C4633] hover:bg-[#1C4633]/10 rounded-lg transition-colors"
+                      aria-label="Go back"
+                    >
+                      <svg
+                        className="w-5 h-5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M15 19l-7-7 7-7"
+                        />
+                      </svg>
+                    </button>
+                    <h1 className="text-3xl font-bold text-[#1C4633]">
+                      {travelPlan.title}
+                    </h1>
+                  </div>
+                  <p className="text-gray-600 mb-4 ml-14">{travelPlan.description || 'No description'}</p>
                 </div>
                 <div className="flex items-center gap-4">
                   {/* Delete Button - Only show if user is the creator */}
@@ -261,9 +282,14 @@ function RouteDetailPageContent() {
                   />
                 </div>
               </div>
+            </div>
+          </div>
 
+          {/* Content Section */}
+          <div className="flex-1 overflow-y-auto bg-white">
+            <div className="max-w-7xl mx-auto px-4 py-6">
               {/* Route Info */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                 <div className="bg-[#F4F4F2] rounded-lg p-3">
                   <div className="text-xs text-gray-500 mb-1">Type</div>
                   <div className="text-lg font-semibold text-[#1C4633]">

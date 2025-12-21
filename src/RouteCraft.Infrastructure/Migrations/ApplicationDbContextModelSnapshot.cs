@@ -351,8 +351,9 @@ namespace RouteCraft.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupID"));
 
-                    b.Property<int>("ActivityTypeID")
-                        .HasColumnType("int");
+                    b.Property<string>("CreatorId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Description")
                         .IsRequired()
@@ -361,13 +362,16 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("GroupID");
 
-                    b.HasIndex("ActivityTypeID");
+                    b.HasIndex("CreatorId");
 
                     b.HasIndex("Name")
                         .IsUnique();
@@ -511,27 +515,18 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<decimal?>("Latitude")
-                        .HasPrecision(18, 8)
-                        .HasColumnType("decimal(18,8)");
-
-                    b.Property<string>("Location")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<decimal?>("Longitude")
-                        .HasPrecision(18, 8)
-                        .HasColumnType("decimal(18,8)");
-
-                    b.Property<int?>("MaxParticipants")
-                        .HasColumnType("int");
-
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("TravelPlanID")
+                        .HasColumnType("int");
+
                     b.HasKey("GroupEventID");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("TravelPlanID");
 
                     b.HasIndex("GroupID", "EventDate");
 
@@ -694,6 +689,12 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Property<decimal>("AverageRating")
                         .HasPrecision(3, 2)
                         .HasColumnType("decimal(3,2)");
+
+                    b.Property<string>("CoverImageUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("CreatorId")
                         .IsRequired()
@@ -977,13 +978,13 @@ namespace RouteCraft.Infrastructure.Migrations
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.Group", b =>
                 {
-                    b.HasOne("RouteCraft.Domain.Entities.ActivityType", "ActivityType")
-                        .WithMany("Groups")
-                        .HasForeignKey("ActivityTypeID")
+                    b.HasOne("RouteCraft.Domain.Entities.AppUser", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("ActivityType");
+                    b.Navigation("Creator");
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.GroupChat", b =>
@@ -1049,9 +1050,17 @@ namespace RouteCraft.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RouteCraft.Domain.Entities.TravelPlan", "TravelPlan")
+                        .WithMany()
+                        .HasForeignKey("TravelPlanID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Group");
+
+                    b.Navigation("TravelPlan");
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.GroupEventParticipant", b =>
@@ -1207,11 +1216,6 @@ namespace RouteCraft.Infrastructure.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("User");
-                });
-
-            modelBuilder.Entity("RouteCraft.Domain.Entities.ActivityType", b =>
-                {
-                    b.Navigation("Groups");
                 });
 
             modelBuilder.Entity("RouteCraft.Domain.Entities.AppUser", b =>

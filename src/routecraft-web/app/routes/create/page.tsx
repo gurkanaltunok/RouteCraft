@@ -24,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import { travelPlansApi, CoordinateDto, StopDto, CreateTravelPlanRequest } from '@/lib/api/travelPlans';
 
 interface Stop {
@@ -210,6 +211,7 @@ function CreateRoutePageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
   const mapRef = useRef<any>(null);
   const [isMounted, setIsMounted] = useState(false);
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -303,6 +305,8 @@ function CreateRoutePageContent() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [coverImage, setCoverImage] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
 
   // Client-side mount check
   useEffect(() => {
@@ -621,7 +625,26 @@ function CreateRoutePageContent() {
         stops: stopsDto,
       };
 
-      await travelPlansApi.create(request);
+      const createdPlan = await travelPlansApi.create(request);
+
+      // Upload cover image if provided
+      if (coverImage && createdPlan.travelPlanID) {
+        try {
+          console.log('Uploading cover image for route:', createdPlan.travelPlanID);
+          const uploadResult = await travelPlansApi.uploadCoverImage(createdPlan.travelPlanID, coverImage);
+          console.log('Cover image uploaded successfully:', uploadResult);
+        } catch (imageError: any) {
+          console.error('Error uploading cover image:', imageError);
+          console.error('Image error details:', {
+            message: imageError.message,
+            status: imageError.status,
+            response: imageError.response
+          });
+          // Show error toast but don't block route creation
+          showToast('Route created successfully, but cover image upload failed. You can upload it later.', 'warning');
+        }
+      }
+
       router.push('/routes');
     } catch (err: any) {
       console.error('=== ERROR CREATING TRAVEL PLAN ===');
@@ -1007,6 +1030,81 @@ function CreateRoutePageContent() {
                     height: '100px',
                   }}
                 />
+              </div>
+
+              {/* Cover Image Upload */}
+              <div className="bg-white rounded-xl p-6 border border-[#1C4633]/20">
+                <label className="block text-sm font-semibold text-[#1C4633] mb-3">
+                  Cover Image
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      setCoverImage(file);
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setCoverImagePreview(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="hidden"
+                  id="cover-image-upload"
+                />
+                <label
+                  htmlFor="cover-image-upload"
+                  className="cursor-pointer block"
+                >
+                  <div className="relative w-full h-64 rounded-xl border-2 border-dashed border-[#1C4633]/30 hover:border-[#1C4633]/50 transition-colors bg-[#F4F4F2] overflow-hidden group">
+                    {coverImagePreview ? (
+                      <>
+                        <img
+                          src={coverImagePreview}
+                          alt="Cover preview"
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 backdrop-blur-sm px-4 py-2 rounded-lg">
+                            <span className="text-sm font-medium text-[#1C4633]">Change Image</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setCoverImage(null);
+                            setCoverImagePreview(null);
+                            const input = document.getElementById('cover-image-upload') as HTMLInputElement;
+                            if (input) input.value = '';
+                          }}
+                          className="absolute top-3 right-3 p-2 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors shadow-lg z-10"
+                          title="Remove image"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-[#1C4633]/60 group-hover:text-[#1C4633] transition-colors">
+                        <svg className="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <div className="text-center">
+                          <p className="text-sm font-medium mb-1">Click to upload cover image</p>
+                          <p className="text-xs text-gray-500">JPG, PNG, GIF or WEBP (max 5MB)</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </label>
+                <p className="text-xs text-gray-500 mt-3">
+                  If not provided, a map preview will be used as the cover image.
+                </p>
               </div>
 
               {/* Stops List */}

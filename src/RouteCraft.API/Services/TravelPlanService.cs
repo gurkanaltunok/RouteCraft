@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
@@ -15,15 +17,18 @@ public class TravelPlanService : ITravelPlanService
     private readonly ApplicationDbContext _context;
     private readonly IMapService _mapService;
     private readonly ILogger<TravelPlanService> _logger;
+    private readonly IWebHostEnvironment _environment;
 
     public TravelPlanService(
         ApplicationDbContext context, 
         IMapService mapService,
-        ILogger<TravelPlanService> logger)
+        ILogger<TravelPlanService> logger,
+        IWebHostEnvironment environment)
     {
         _context = context;
         _mapService = mapService;
         _logger = logger;
+        _environment = environment;
     }
 
     public async Task<List<TravelPlanDto>> GetAllAsync()
@@ -180,7 +185,9 @@ public class TravelPlanService : ITravelPlanService
             RoutePath = routePath,
             CreatorId = creatorId,
             IsDeleted = false,
-            StopsJson = stopsJson
+            StopsJson = stopsJson,
+            CoverImageUrl = request.CoverImageUrl,
+            CreatedAt = DateTime.UtcNow
         };
 
         try
@@ -316,6 +323,10 @@ public class TravelPlanService : ITravelPlanService
         travelPlan.TotalElevationGainInMeters = totalElevationGain;
         travelPlan.RoutePath = routePath;
         travelPlan.StopsJson = stopsJson;
+        if (!string.IsNullOrEmpty(request.CoverImageUrl))
+        {
+            travelPlan.CoverImageUrl = request.CoverImageUrl;
+        }
 
         await _context.SaveChangesAsync();
 
@@ -339,6 +350,89 @@ public class TravelPlanService : ITravelPlanService
         travelPlan.IsDeleted = true;
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<string?> UploadCoverImageAsync(int travelPlanId, string userId, IFormFile file)
+    {
+        var travelPlan = await _context.TravelPlans
+            .FirstOrDefaultAsync(tp => tp.TravelPlanID == travelPlanId && tp.CreatorId == userId);
+
+        if (travelPlan == null)
+        {
+            return null;
+        }
+
+        // Validate file
+        if (file == null || file.Length == 0)
+        {
+            throw new ArgumentException("No file provided.");
+        }
+
+        // Check file size (max 5MB)
+        if (file.Length > 5 * 1024 * 1024)
+        {
+            throw new ArgumentException("File size exceeds 5MB limit.");
+        }
+
+        // Check file type
+        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+        var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!allowedExtensions.Contains(fileExtension))
+        {
+            throw new ArgumentException("Invalid file type. Allowed types: JPG, JPEG, PNG, GIF, WEBP");
+        }
+
+        // Create uploads directory if it doesn't exist
+        var wwwrootPath = Path.Combine(_environment.ContentRootPath, "wwwroot");
+        if (!Directory.Exists(wwwrootPath))
+        {
+            Directory.CreateDirectory(wwwrootPath);
+        }
+        var uploadsDir = Path.Combine(wwwrootPath, "uploads", "routes");
+        if (!Directory.Exists(uploadsDir))
+        {
+            Directory.CreateDirectory(uploadsDir);
+        }
+
+        // Generate unique filename
+        var fileName = $"{travelPlanId}_{Guid.NewGuid()}{fileExtension}";
+        var filePath = Path.Combine(uploadsDir, fileName);
+
+        // Delete old cover image if exists
+        if (!string.IsNullOrEmpty(travelPlan.CoverImageUrl))
+        {
+            try
+            {
+                var oldFileName = Path.GetFileName(travelPlan.CoverImageUrl);
+                if (!string.IsNullOrEmpty(oldFileName))
+                {
+                    var oldFilePath = Path.Combine(uploadsDir, oldFileName);
+                    if (File.Exists(oldFilePath))
+                    {
+                        File.Delete(oldFilePath);
+                        _logger.LogInformation($"Deleted old cover image: {oldFileName}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to delete old cover image: {Error}", ex.Message);
+            }
+        }
+
+        // Save new file
+        using (var stream = new FileStream(filePath, FileMode.Create))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        // Update travel plan cover image URL
+        var imageUrl = $"/uploads/routes/{fileName}";
+        travelPlan.CoverImageUrl = imageUrl;
+
+        await _context.SaveChangesAsync();
+
+        return imageUrl;
     }
 
     private TravelPlanDto MapToDto(TravelPlan tp)
@@ -381,7 +475,9 @@ public class TravelPlanService : ITravelPlanService
             CreatorId = tp.CreatorId,
             CreatorName = tp.Creator?.UserName ?? string.Empty,
             RoutePath = routePath,
-            Stops = stops
+            Stops = stops,
+            CoverImageUrl = tp.CoverImageUrl,
+            CreatedAt = tp.CreatedAt
         };
     }
 }

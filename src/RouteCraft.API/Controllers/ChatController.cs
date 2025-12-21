@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs.Chat;
 using RouteCraft.Application.Features.Chat.Commands;
@@ -10,7 +11,7 @@ namespace RouteCraft.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class ChatController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -50,7 +51,8 @@ public class ChatController : ControllerBase
         try
         {
             var result = await _mediator.Send(command);
-            return CreatedAtAction(nameof(GetGroupChatMessages), new { groupChatId = dto.GroupChatId }, result);
+            // Return 201 Created for successful message creation
+            return StatusCode(201, result);
         }
         catch (ArgumentException ex)
         {
@@ -232,6 +234,45 @@ public class ChatController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting user group chats");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    /// <summary>
+    /// Get private chat ID from message ID
+    /// </summary>
+    [HttpGet("message/{messageId}/private-chat-id")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<int>> GetPrivateChatIdByMessageId(int messageId)
+    {
+        var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                           ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            return Unauthorized(new { message = "User ID not found in token." });
+        }
+
+        var query = new GetPrivateChatIdByMessageIdQuery
+        {
+            MessageId = messageId,
+            UserId = currentUserId
+        };
+
+        try
+        {
+            var result = await _mediator.Send(query);
+            if (result.HasValue)
+            {
+                return Ok(new { privateChatId = result.Value });
+            }
+            return NotFound(new { message = "Private chat not found for this message." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting private chat ID from message ID");
             return StatusCode(500, new { message = "An error occurred." });
         }
     }

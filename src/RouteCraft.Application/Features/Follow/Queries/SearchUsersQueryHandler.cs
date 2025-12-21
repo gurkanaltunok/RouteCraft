@@ -76,6 +76,30 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
             .Select(g => new { UserId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
+        // Get follow relationships if current user is provided
+        var isFollowingMap = new Dictionary<string, bool>();
+        var isFollowedByMap = new Dictionary<string, bool>();
+        
+        if (!string.IsNullOrEmpty(request.CurrentUserId) && userIds.Any())
+        {
+            var followRelationships = await _context.UserFollows
+                .Where(uf => (uf.FollowerId == request.CurrentUserId && userIds.Contains(uf.FollowingId)) ||
+                             (uf.FollowingId == request.CurrentUserId && userIds.Contains(uf.FollowerId)))
+                .ToListAsync(cancellationToken);
+            
+            foreach (var relationship in followRelationships)
+            {
+                if (relationship.FollowerId == request.CurrentUserId)
+                {
+                    isFollowingMap[relationship.FollowingId] = true;
+                }
+                if (relationship.FollowingId == request.CurrentUserId)
+                {
+                    isFollowedByMap[relationship.FollowerId] = true;
+                }
+            }
+        }
+
         // Map to DTOs
         var result = users.Select(u => new UserProfileSummaryDto
         {
@@ -87,8 +111,8 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
             FollowerCount = followerCounts.FirstOrDefault(fc => fc.UserId == u.Id)?.Count ?? 0,
             FollowingCount = followingCounts.FirstOrDefault(fc => fc.UserId == u.Id)?.Count ?? 0,
             TravelPlanCount = travelPlanCounts.FirstOrDefault(tc => tc.UserId == u.Id)?.Count ?? 0,
-            IsFollowing = false, // Will be set later if needed
-            IsFollowedBy = false // Will be set later if needed
+            IsFollowing = isFollowingMap.ContainsKey(u.Id) && isFollowingMap[u.Id],
+            IsFollowedBy = isFollowedByMap.ContainsKey(u.Id) && isFollowedByMap[u.Id]
         }).ToList();
 
         return result;

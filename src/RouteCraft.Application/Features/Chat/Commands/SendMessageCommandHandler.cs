@@ -69,6 +69,22 @@ public class SendMessageCommandHandler : IRequestHandler<SendMessageCommand, Cha
             {
                 throw new UnauthorizedAccessException("You are not a participant of this private chat.");
             }
+
+            // Check if users are following each other (both directions)
+            var recipientId = privateChat.User1Id == request.SenderId 
+                ? privateChat.User2Id 
+                : privateChat.User1Id;
+
+            var senderFollowsRecipient = await _context.UserFollows
+                .AnyAsync(f => f.FollowerId == request.SenderId && f.FollowingId == recipientId, cancellationToken);
+
+            var recipientFollowsSender = await _context.UserFollows
+                .AnyAsync(f => f.FollowerId == recipientId && f.FollowingId == request.SenderId, cancellationToken);
+
+            if (!senderFollowsRecipient || !recipientFollowsSender)
+            {
+                throw new UnauthorizedAccessException("You can only send messages to users you follow and who follow you back. Please follow each other first.");
+            }
         }
 
         var message = new ChatMessage

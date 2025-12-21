@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs.Follow;
 using RouteCraft.Application.Features.Follow.Commands;
@@ -10,7 +11,7 @@ namespace RouteCraft.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class FollowController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -31,11 +32,18 @@ public class FollowController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UserFollowDto>> FollowUser(string userId)
     {
+        _logger.LogInformation("FollowUser endpoint called with userId: {UserId}", userId);
+        _logger.LogInformation("User authenticated: {IsAuthenticated}", User.Identity?.IsAuthenticated);
+        _logger.LogInformation("User claims: {Claims}", string.Join(", ", User.Claims.Select(c => $"{c.Type}={c.Value}")));
+        
         var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
                            ?? User.FindFirst("sub")?.Value;
 
+        _logger.LogInformation("Extracted currentUserId: {CurrentUserId}", currentUserId ?? "NULL");
+
         if (string.IsNullOrEmpty(currentUserId))
         {
+            _logger.LogWarning("User ID not found in token claims for FollowUser endpoint");
             return Unauthorized(new { message = "User ID not found in token." });
         }
 
@@ -124,22 +132,19 @@ public class FollowController : ControllerBase
     /// Get user profile
     /// </summary>
     [HttpGet("{userId}/profile")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(UserProfileSummaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UserProfileSummaryDto>> GetUserProfile(string userId)
     {
+        // Try to get current user ID from token, but allow anonymous access
         var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
                            ?? User.FindFirst("sub")?.Value;
 
-        if (string.IsNullOrEmpty(currentUserId))
-        {
-            return Unauthorized(new { message = "User ID not found in token." });
-        }
-
         var query = new GetUserProfileQuery
         {
-            CurrentUserId = currentUserId,
+            CurrentUserId = currentUserId ?? "",
             TargetUserId = userId
         };
 
@@ -192,6 +197,7 @@ public class FollowController : ControllerBase
     /// Search users by username or email
     /// </summary>
     [HttpGet("search")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(List<UserProfileSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<List<UserProfileSummaryDto>>> SearchUsers(
@@ -199,13 +205,19 @@ public class FollowController : ControllerBase
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20)
     {
-        _logger.LogInformation("SearchUsers endpoint called with query: {Query}, skip: {Skip}, take: {Take}", q, skip, take);
+        // Try to get current user ID from token, but allow anonymous access
+        var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                           ?? User.FindFirst("sub")?.Value;
+
+        _logger.LogInformation("SearchUsers endpoint called with query: {Query}, skip: {Skip}, take: {Take}, currentUserId: {UserId}", 
+            q, skip, take, currentUserId ?? "Anonymous");
         
         var query = new SearchUsersQuery 
         { 
             SearchTerm = q ?? "",
             Skip = skip,
-            Take = take
+            Take = take,
+            CurrentUserId = currentUserId ?? ""
         };
         
         try

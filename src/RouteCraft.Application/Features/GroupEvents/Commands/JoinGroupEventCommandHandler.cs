@@ -40,20 +40,35 @@ public class JoinGroupEventCommandHandler : IRequestHandler<JoinGroupEventComman
             throw new InvalidOperationException("You must be a member of the group to join events.");
         }
 
-        // Check if user is already participating
-        var isAlreadyParticipating = groupEvent.Participants.Any(p => p.UserID == request.UserId && !p.IsDeleted);
+        // Check if user is already participating (not deleted) - use direct query with IgnoreQueryFilters to be safe
+        var isAlreadyParticipating = await _context.GroupEventParticipants
+            .IgnoreQueryFilters()
+            .AnyAsync(p => p.GroupEventID == request.GroupEventID && 
+                          p.UserID == request.UserId && 
+                          !p.IsDeleted, cancellationToken);
         if (isAlreadyParticipating)
         {
             return false; // Already participating
         }
 
-        // Check max participants
-        var currentParticipants = groupEvent.Participants.Count(p => !p.IsDeleted);
-        if (groupEvent.MaxParticipants.HasValue && currentParticipants >= groupEvent.MaxParticipants.Value)
+        // Check if user previously participated but left (deleted record exists)
+        // Use IgnoreQueryFilters to check for soft-deleted records
+        var existingParticipant = await _context.GroupEventParticipants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.GroupEventID == request.GroupEventID && 
+                                     p.UserID == request.UserId && 
+                                     p.IsDeleted, cancellationToken);
+
+        if (existingParticipant != null)
         {
-            throw new InvalidOperationException("Event is full.");
+            // Restore the existing participant record
+            existingParticipant.IsDeleted = false;
+            existingParticipant.JoinedAt = DateTime.UtcNow; // Update join date
+            await _context.SaveChangesAsync(cancellationToken);
+            return true;
         }
 
+        // Create new participant record
         var participant = new GroupEventParticipant
         {
             GroupEventID = request.GroupEventID,

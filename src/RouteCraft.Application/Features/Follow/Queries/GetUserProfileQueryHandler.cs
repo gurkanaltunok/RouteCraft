@@ -33,13 +33,15 @@ public class GetUserProfileQueryHandler : IRequestHandler<GetUserProfileQuery, U
         var travelPlanCount = await _context.TravelPlans
             .CountAsync(tp => tp.CreatorId == request.TargetUserId && !tp.IsDeleted, cancellationToken);
 
-        var isFollowing = request.CurrentUserId != request.TargetUserId && 
-            await _context.UserFollows
-                .AnyAsync(f => f.FollowerId == request.CurrentUserId && f.FollowingId == request.TargetUserId, cancellationToken);
+        var isFollowing = !string.IsNullOrEmpty(request.CurrentUserId) && 
+                          request.CurrentUserId != request.TargetUserId && 
+                          await _context.UserFollows
+                              .AnyAsync(f => f.FollowerId == request.CurrentUserId && f.FollowingId == request.TargetUserId, cancellationToken);
 
-        var isFollowedBy = request.CurrentUserId != request.TargetUserId &&
-            await _context.UserFollows
-                .AnyAsync(f => f.FollowerId == request.TargetUserId && f.FollowingId == request.CurrentUserId, cancellationToken);
+        var isFollowedBy = !string.IsNullOrEmpty(request.CurrentUserId) &&
+                           request.CurrentUserId != request.TargetUserId &&
+                           await _context.UserFollows
+                               .AnyAsync(f => f.FollowerId == request.TargetUserId && f.FollowingId == request.CurrentUserId, cancellationToken);
 
         return new UserProfileSummaryDto
         {

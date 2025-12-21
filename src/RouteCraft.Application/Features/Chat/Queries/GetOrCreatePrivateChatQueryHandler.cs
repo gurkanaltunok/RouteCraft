@@ -40,6 +40,18 @@ public class GetOrCreatePrivateChatQueryHandler : IRequestHandler<GetOrCreatePri
                 throw new ArgumentException("User not found.");
             }
 
+            // Check if users are following each other (both directions required)
+            var user1FollowsUser2 = await _context.UserFollows
+                .AnyAsync(f => f.FollowerId == userId1 && f.FollowingId == userId2, cancellationToken);
+
+            var user2FollowsUser1 = await _context.UserFollows
+                .AnyAsync(f => f.FollowerId == userId2 && f.FollowingId == userId1, cancellationToken);
+
+            if (!user1FollowsUser2 || !user2FollowsUser1)
+            {
+                throw new UnauthorizedAccessException("You can only message users you follow and who follow you back. Please follow each other first.");
+            }
+
             privateChat = new PrivateChat
             {
                 User1Id = userId1,

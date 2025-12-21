@@ -62,9 +62,15 @@ export default function TravelPlanCard({ travelPlan, showDeleteButton = false, o
             </svg>
           </button>
         )}
-        {/* Harita Preview */}
+        {/* Cover Image or Harita Preview */}
         <div className="relative w-full h-40 bg-[#F4F4F2] rounded-lg mb-3 overflow-hidden">
-          {firstCoordinate ? (
+          {travelPlan.coverImageUrl ? (
+            <img
+              src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${travelPlan.coverImageUrl}`}
+              alt={travelPlan.title}
+              className="w-full h-full object-cover"
+            />
+          ) : firstCoordinate ? (
             <div className="w-full h-full flex items-center justify-center">
               {/* Basit harita ikonu */}
               <div className="relative">

@@ -4,15 +4,16 @@ export interface GroupDto {
   groupID: number;
   name: string;
   description: string;
-  activityTypeID: number;
-  activityTypeName?: string | null;
+  isPublic: boolean;
+  creatorId: string;
+  creatorName?: string | null;
   memberCount: number;
 }
 
 export interface CreateGroupDto {
   name: string;
   description: string;
-  activityTypeID: number;
+  isPublic: boolean;
 }
 
 export interface UserGroupDto {
@@ -56,8 +57,20 @@ export const groupsApi = {
     return apiClient.post<void>('/api/groups/accept-invitation', { notificationId });
   },
 
+  rejectInvitation: async (notificationId: number): Promise<void> => {
+    return apiClient.post<void>('/api/groups/reject-invitation', { notificationId });
+  },
+
   getMyGroups: async (): Promise<GroupDto[]> => {
     return apiClient.get<GroupDto[]>('/api/groups/my-groups');
+  },
+
+  delete: async (groupId: number): Promise<void> => {
+    return apiClient.delete<void>(`/api/groups/${groupId}`);
+  },
+
+  removeMember: async (groupId: number, memberId: string): Promise<void> => {
+    return apiClient.delete<void>(`/api/groups/${groupId}/members/${memberId}`);
   },
 };
 

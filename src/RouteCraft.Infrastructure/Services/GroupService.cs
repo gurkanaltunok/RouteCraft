@@ -39,14 +39,15 @@ public class GroupService : IGroupService
             {
                 Name = createGroupDto.Name,
                 Description = createGroupDto.Description,
-                ActivityTypeID = createGroupDto.ActivityTypeID,
+                IsPublic = createGroupDto.IsPublic,
+                CreatorId = creatorUserId,
                 IsDeleted = false
             };
 
             _context.Groups.Add(group);
             await _context.SaveChangesAsync(cancellationToken);
 
-            // Automatically add creator as first member (admin)
+            // Automatically add creator as first member
             var userGroup = new UserGroup
             {
                 UserID = creatorUserId,
@@ -55,19 +56,21 @@ public class GroupService : IGroupService
             _context.UserGroups.Add(userGroup);
             await _context.SaveChangesAsync(cancellationToken);
 
-            // Get ActivityType name
-            var activityType = await _context.ActivityTypes
-                .FirstOrDefaultAsync(at => at.ActivityTypeID == group.ActivityTypeID, cancellationToken);
+            // Get creator info
+            var creator = await _context.Users
+                .FirstOrDefaultAsync(u => u.Id == creatorUserId, cancellationToken);
 
-            _logger.LogInformation("Group created successfully: {GroupId} by user {UserId}", group.GroupID, creatorUserId);
+            _logger.LogInformation("Group created successfully: {GroupId} by user {UserId}, IsPublic: {IsPublic}", 
+                group.GroupID, creatorUserId, group.IsPublic);
 
             return new GroupDto
             {
                 GroupID = group.GroupID,
                 Name = group.Name,
                 Description = group.Description,
-                ActivityTypeID = group.ActivityTypeID,
-                ActivityTypeName = activityType?.Name,
+                IsPublic = group.IsPublic,
+                CreatorId = group.CreatorId,
+                CreatorName = creator?.UserName ?? creator?.Email,
                 MemberCount = 1 // Creator is automatically added
             };
         }
@@ -78,13 +81,28 @@ public class GroupService : IGroupService
         }
     }
 
-    public async Task<GroupDto?> GetGroupByIdAsync(int groupId, CancellationToken cancellationToken = default)
+    public async Task<GroupDto?> GetGroupByIdAsync(int groupId, string? currentUserId = null, CancellationToken cancellationToken = default)
     {
         var group = await _context.Groups
-            .Include(g => g.ActivityType)
+            .Include(g => g.Creator)
             .FirstOrDefaultAsync(g => g.GroupID == groupId && !g.IsDeleted, cancellationToken);
 
         if (group == null) return null;
+
+        // Check if user can view this group (public or user is a member/creator)
+        if (!group.IsPublic && !string.IsNullOrEmpty(currentUserId))
+        {
+            var canView = group.CreatorId == currentUserId || 
+                         await _context.UserGroups
+                             .AnyAsync(ug => ug.GroupID == groupId && ug.UserID == currentUserId, cancellationToken);
+            
+            if (!canView)
+            {
+                _logger.LogWarning("User {UserId} attempted to view private group {GroupId} without permission", 
+                    currentUserId, groupId);
+                return null; // User cannot view this private group
+            }
+        }
 
         var memberCount = await _context.UserGroups
             .CountAsync(ug => ug.GroupID == groupId, cancellationToken);
@@ -94,20 +112,37 @@ public class GroupService : IGroupService
             GroupID = group.GroupID,
             Name = group.Name,
             Description = group.Description,
-            ActivityTypeID = group.ActivityTypeID,
-            ActivityTypeName = group.ActivityType?.Name,
+            IsPublic = group.IsPublic,
+            CreatorId = group.CreatorId,
+            CreatorName = group.Creator?.UserName ?? group.Creator?.Email,
             MemberCount = memberCount
         };
     }
 
-    public async Task<IEnumerable<GroupDto>> GetAllGroupsAsync(CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<GroupDto>> GetAllGroupsAsync(string? currentUserId = null, CancellationToken cancellationToken = default)
     {
         try
         {
-            var groups = await _context.Groups
-                .Include(g => g.ActivityType)
-                .Where(g => !g.IsDeleted)
-                .ToListAsync(cancellationToken);
+            // Get user's group IDs if userId is provided
+            var userGroupIds = new HashSet<int>();
+            if (!string.IsNullOrEmpty(currentUserId))
+            {
+                var groupIds = await _context.UserGroups
+                    .Where(ug => ug.UserID == currentUserId)
+                    .Select(ug => ug.GroupID)
+                    .ToListAsync(cancellationToken);
+                userGroupIds = new HashSet<int>(groupIds);
+            }
+
+            // Get all public groups OR private groups where user is a member or creator
+            var groupsQuery = _context.Groups
+                .Include(g => g.Creator)
+                .Where(g => !g.IsDeleted && 
+                           (g.IsPublic || 
+                            (string.IsNullOrEmpty(currentUserId) ? false : 
+                             (g.CreatorId == currentUserId || userGroupIds.Contains(g.GroupID)))));
+
+            var groups = await groupsQuery.ToListAsync(cancellationToken);
 
             var groupDtos = new List<GroupDto>();
             
@@ -121,8 +156,9 @@ public class GroupService : IGroupService
                     GroupID = group.GroupID,
                     Name = group.Name,
                     Description = group.Description,
-                    ActivityTypeID = group.ActivityTypeID,
-                    ActivityTypeName = group.ActivityType?.Name,
+                    IsPublic = group.IsPublic,
+                    CreatorId = group.CreatorId,
+                    CreatorName = group.Creator?.UserName ?? group.Creator?.Email,
                     MemberCount = memberCount
                 });
             }
@@ -200,22 +236,40 @@ public class GroupService : IGroupService
                 return false;
             }
 
-            // Check if inviter is a member (and preferably admin)
+            // Check if inviter is the creator or a member (only creator can invite for private groups)
+            var group = await _context.Groups
+                .FirstOrDefaultAsync(g => g.GroupID == groupId && !g.IsDeleted, cancellationToken);
+
+            if (group == null)
+            {
+                _logger.LogWarning("Group {GroupId} not found", groupId);
+                return false;
+            }
+
+            var inviterIsCreator = group.CreatorId == inviterUserId;
             var inviterIsMember = await _context.UserGroups
                 .AnyAsync(ug => ug.UserID == inviterUserId && ug.GroupID == groupId, cancellationToken);
 
-            if (!inviterIsMember)
+            // For private groups, only creator can invite
+            if (!group.IsPublic && !inviterIsCreator)
+            {
+                _logger.LogWarning("User {UserId} is not the creator of private group {GroupId}, cannot invite", inviterUserId, groupId);
+                return false;
+            }
+
+            // For public groups, any member can invite
+            if (group.IsPublic && !inviterIsMember)
             {
                 _logger.LogWarning("User {UserId} is not a member of group {GroupId}, cannot invite", inviterUserId, groupId);
                 return false;
             }
 
-            // Get group and inviter info
-            var group = await _context.Groups.FindAsync(new object[] { groupId }, cancellationToken);
+            // Get inviter info
             var inviter = await _context.Users.FindAsync(new object[] { inviterUserId }, cancellationToken);
 
-            if (group == null || inviter == null)
+            if (inviter == null)
             {
+                _logger.LogWarning("Inviter {UserId} not found", inviterUserId);
                 return false;
             }
 
@@ -300,7 +354,8 @@ public class GroupService : IGroupService
 
             _context.UserGroups.Add(userGroup);
 
-            // Mark notification as read
+            // Delete notification after acceptance
+            notification.IsDeleted = true;
             notification.IsRead = true;
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -312,6 +367,125 @@ public class GroupService : IGroupService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error accepting group invitation");
+            throw;
+        }
+    }
+
+    public async Task<bool> RejectGroupInvitationAsync(string userId, int notificationId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            // Get notification
+            var notification = await _context.Notifications
+                .FirstOrDefaultAsync(n => n.NotificationID == notificationId 
+                    && n.UserId == userId 
+                    && n.Type == NotificationType.GroupInvitation
+                    && !n.IsDeleted, cancellationToken);
+
+            if (notification == null)
+            {
+                _logger.LogWarning("Notification {NotificationId} not found or invalid", notificationId);
+                return false;
+            }
+
+            // Delete notification when rejected
+            notification.IsDeleted = true;
+            notification.IsRead = true;
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("User {UserId} rejected group invitation {NotificationId}", userId, notificationId);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error rejecting group invitation");
+            throw;
+        }
+    }
+
+    public async Task<bool> RemoveMemberFromGroupAsync(string adminUserId, string memberUserId, int groupId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var group = await _context.Groups
+                .FirstOrDefaultAsync(g => g.GroupID == groupId && !g.IsDeleted, cancellationToken);
+
+            if (group == null)
+            {
+                _logger.LogWarning("Group {GroupId} not found", groupId);
+                return false;
+            }
+
+            // Only creator can remove members
+            if (group.CreatorId != adminUserId)
+            {
+                _logger.LogWarning("User {AdminUserId} is not the creator of group {GroupId}, cannot remove members", adminUserId, groupId);
+                return false;
+            }
+
+            // Cannot remove the creator
+            if (group.CreatorId == memberUserId)
+            {
+                _logger.LogWarning("Cannot remove the group creator");
+                return false;
+            }
+
+            // Find and remove the member
+            var userGroup = await _context.UserGroups
+                .FirstOrDefaultAsync(ug => ug.UserID == memberUserId && ug.GroupID == groupId, cancellationToken);
+
+            if (userGroup == null)
+            {
+                _logger.LogWarning("User {MemberUserId} is not a member of group {GroupId}", memberUserId, groupId);
+                return false;
+            }
+
+            _context.UserGroups.Remove(userGroup);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("User {MemberUserId} removed from group {GroupId} by admin {AdminUserId}", memberUserId, groupId, adminUserId);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing member from group");
+            throw;
+        }
+    }
+
+    public async Task<bool> DeleteGroupAsync(string userId, int groupId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var group = await _context.Groups
+                .FirstOrDefaultAsync(g => g.GroupID == groupId && !g.IsDeleted, cancellationToken);
+
+            if (group == null)
+            {
+                _logger.LogWarning("Group {GroupId} not found", groupId);
+                return false;
+            }
+
+            // Only creator can delete the group
+            if (group.CreatorId != userId)
+            {
+                _logger.LogWarning("User {UserId} is not the creator of group {GroupId}, cannot delete", userId, groupId);
+                return false;
+            }
+
+            // Soft delete
+            group.IsDeleted = true;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation("Group {GroupId} deleted by user {UserId}", groupId, userId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting group");
             throw;
         }
     }

@@ -19,7 +19,7 @@ public class GetUserGroupsQueryHandler : IRequestHandler<GetUserGroupsQuery, Lis
         var userGroups = await _context.UserGroups
             .Where(ug => ug.UserID == request.UserId)
             .Include(ug => ug.Group)
-            .ThenInclude(g => g.ActivityType)
+            .ThenInclude(g => g.Creator)
             .Select(ug => ug.Group)
             .Where(g => !g.IsDeleted)
             .ToListAsync(cancellationToken);
@@ -36,8 +36,9 @@ public class GetUserGroupsQueryHandler : IRequestHandler<GetUserGroupsQuery, Lis
                 GroupID = group.GroupID,
                 Name = group.Name,
                 Description = group.Description,
-                ActivityTypeID = group.ActivityTypeID,
-                ActivityTypeName = group.ActivityType?.Name,
+                IsPublic = group.IsPublic,
+                CreatorId = group.CreatorId,
+                CreatorName = group.Creator?.UserName ?? group.Creator?.Email,
                 MemberCount = memberCount
             });
         }

@@ -46,13 +46,45 @@ export default function ChatWidget() {
     }
   }, [isOpen, activeTab, isAuthenticated]);
 
-  const loadPrivateChats = async () => {
+  // Listen for custom event to open a specific chat
+  useEffect(() => {
+    const handleOpenChat = async (event: Event) => {
+      const customEvent = event as CustomEvent<{ privateChatId: number }>;
+      const { privateChatId } = customEvent.detail;
+      
+      // Open widget if not open
+      setIsOpen(true);
+      
+      // Set active tab to private
+      setActiveTab('private');
+      
+      // Load private chats and find the chat
+      try {
+        const chats = await loadPrivateChats();
+        const foundChat = chats.find(c => c.privateChatID === privateChatId);
+        if (foundChat) {
+          setSelectedChat(foundChat);
+        }
+      } catch (error) {
+        console.error('Error opening chat:', error);
+      }
+    };
+
+    window.addEventListener('openChat', handleOpenChat);
+    return () => {
+      window.removeEventListener('openChat', handleOpenChat);
+    };
+  }, [isAuthenticated]);
+
+  const loadPrivateChats = async (): Promise<PrivateChatDto[]> => {
     setIsLoading(true);
     try {
       const chats = await chatApi.getUserPrivateChats();
       setPrivateChats(chats);
+      return chats;
     } catch (error) {
       console.error('Error loading private chats:', error);
+      return [];
     } finally {
       setIsLoading(false);
     }
@@ -100,17 +132,20 @@ export default function ChatWidget() {
     e.preventDefault();
     if (!newMessage.trim() || !selectedChat || isSending) return;
 
+    const messageContent = newMessage.trim();
+    setNewMessage(''); // Clear input immediately for better UX
     setIsSending(true);
+    
     try {
       let message: ChatMessageDto;
       if ('privateChatID' in selectedChat) {
         message = await chatApi.sendMessage({
-          content: newMessage.trim(),
+          content: messageContent,
           privateChatId: selectedChat.privateChatID,
         });
       } else if ('groupChatID' in selectedChat) {
         message = await chatApi.sendMessage({
-          content: newMessage.trim(),
+          content: messageContent,
           groupChatId: selectedChat.groupChatID,
         });
       } else {
@@ -118,16 +153,18 @@ export default function ChatWidget() {
       }
 
       setMessages((prev) => [...prev, message]);
-      setNewMessage('');
       
       // Update chat's last message
       setSelectedChat((prev) => 
         prev ? { ...prev, lastMessage: message, unreadCount: 0 } : null
       );
       showToast('Message sent', 'success');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error sending message:', error);
-      showToast('Error sending message', 'error');
+      // Restore message if sending failed
+      setNewMessage(messageContent);
+      const errorMessage = error?.message || 'Error sending message';
+      showToast(errorMessage, 'error');
     } finally {
       setIsSending(false);
     }
@@ -409,9 +446,55 @@ export default function ChatWidget() {
                               </p>
                             )}
                             <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
-                            <p className={`text-xs mt-1 ${isOwn ? 'text-white/70' : 'text-[#1C4633]/70'}`}>
-                              {formatTime(message.sentAt)}
-                            </p>
+                            <div className="flex items-center justify-end gap-1.5 mt-1">
+                              <p className={`text-xs ${isOwn ? 'text-white/70' : 'text-[#1C4633]/70'}`}>
+                                {formatTime(message.sentAt)}
+                              </p>
+                              {isOwn && (
+                                <div className="flex items-center">
+                                  {message.isRead ? (
+                                    // Double checkmark (read) - two checkmarks side by side
+                                    <div className="flex items-center -ml-1">
+                                      <svg
+                                        className={`w-3.5 h-3.5 ${isOwn ? 'text-white/90' : 'text-[#1C4633]/90'}`}
+                                        fill="currentColor"
+                                        viewBox="0 0 20 20"
+                                      >
+                                        <path
+                                          fillRule="evenodd"
+                                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                          clipRule="evenodd"
+                                        />
+                                      </svg>
+                                      <svg
+                                        className={`w-3.5 h-3.5 -ml-2.5 ${isOwn ? 'text-white/90' : 'text-[#1C4633]/90'}`}
+                                        fill="currentColor"
+                                        viewBox="0 0 20 20"
+                                      >
+                                        <path
+                                          fillRule="evenodd"
+                                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                          clipRule="evenodd"
+                                        />
+                                      </svg>
+                                    </div>
+                                  ) : (
+                                    // Single checkmark (sent, not read)
+                                    <svg
+                                      className={`w-3.5 h-3.5 ${isOwn ? 'text-white/70' : 'text-[#1C4633]/70'}`}
+                                      fill="currentColor"
+                                      viewBox="0 0 20 20"
+                                    >
+                                      <path
+                                        fillRule="evenodd"
+                                        d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                        clipRule="evenodd"
+                                      />
+                                    </svg>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );

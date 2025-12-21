@@ -33,6 +33,21 @@ public class CreateGroupEventCommandHandler : IRequestHandler<CreateGroupEventCo
             throw new InvalidOperationException("You must be a member of the group to create events.");
         }
 
+        // Only group creator (admin) can create events
+        if (group.CreatorId != request.UserId)
+        {
+            throw new UnauthorizedAccessException("Only the group creator can create events.");
+        }
+
+        // Verify travel plan exists
+        var travelPlan = await _context.TravelPlans
+            .FirstOrDefaultAsync(tp => tp.TravelPlanID == request.CreateGroupEventDto.TravelPlanID && !tp.IsDeleted, cancellationToken);
+
+        if (travelPlan == null)
+        {
+            throw new InvalidOperationException("Travel plan (route) not found.");
+        }
+
         var groupEvent = new GroupEvent
         {
             GroupID = request.CreateGroupEventDto.GroupID,
@@ -40,10 +55,7 @@ public class CreateGroupEventCommandHandler : IRequestHandler<CreateGroupEventCo
             Description = request.CreateGroupEventDto.Description,
             EventDate = request.CreateGroupEventDto.EventDate,
             EndDate = request.CreateGroupEventDto.EndDate,
-            Location = request.CreateGroupEventDto.Location,
-            Latitude = request.CreateGroupEventDto.Latitude,
-            Longitude = request.CreateGroupEventDto.Longitude,
-            MaxParticipants = request.CreateGroupEventDto.MaxParticipants,
+            TravelPlanID = request.CreateGroupEventDto.TravelPlanID,
             CreatedByUserId = request.UserId,
             CreatedAt = DateTime.UtcNow
         };
@@ -54,8 +66,12 @@ public class CreateGroupEventCommandHandler : IRequestHandler<CreateGroupEventCo
         // Reload with related data for DTO
         groupEvent = await _context.GroupEvents
             .Include(ge => ge.Group)
+            .Include(ge => ge.TravelPlan)
             .Include(ge => ge.CreatedByUser)
             .FirstOrDefaultAsync(ge => ge.GroupEventID == groupEvent.GroupEventID, cancellationToken);
+
+        var participantCount = await _context.GroupEventParticipants
+            .CountAsync(gep => gep.GroupEventID == groupEvent.GroupEventID, cancellationToken);
 
         return new GroupEventDto
         {
@@ -66,11 +82,10 @@ public class CreateGroupEventCommandHandler : IRequestHandler<CreateGroupEventCo
             Description = groupEvent.Description,
             EventDate = groupEvent.EventDate,
             EndDate = groupEvent.EndDate,
-            Location = groupEvent.Location,
-            Latitude = groupEvent.Latitude,
-            Longitude = groupEvent.Longitude,
-            MaxParticipants = groupEvent.MaxParticipants,
-            CurrentParticipants = 0,
+            TravelPlanID = groupEvent.TravelPlanID,
+            TravelPlanTitle = groupEvent.TravelPlan.Title,
+            TravelPlanDescription = groupEvent.TravelPlan.Description,
+            CurrentParticipants = participantCount,
             CreatedByUserId = groupEvent.CreatedByUserId,
             CreatedByUserName = groupEvent.CreatedByUser.UserName ?? string.Empty,
             CreatedAt = groupEvent.CreatedAt,

@@ -18,6 +18,8 @@ public class TravelPlan
     public string CreatorId { get; set; } = string.Empty;
     public bool IsDeleted { get; set; } = false;
     public string? StopsJson { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation Properties
     public AppUser Creator { get; set; } = null!;

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.TravelPlan;
+using System.Text.Json;
 
 namespace RouteCraft.Application.Features.TravelPlan.Queries;
 
@@ -45,6 +46,20 @@ public class GetFeedQueryHandler : IRequestHandler<GetFeedQuery, List<TravelPlan
 
             var averageRating = ratings.Any() ? (decimal)ratings.Average(r => r.Stars) : 0m;
 
+            // Deserialize stops from JSON
+            List<StopDto>? stops = null;
+            if (!string.IsNullOrEmpty(tp.StopsJson))
+            {
+                try
+                {
+                    stops = JsonSerializer.Deserialize<List<StopDto>>(tp.StopsJson);
+                }
+                catch (JsonException)
+                {
+                    // If deserialization fails, leave stops as null
+                }
+            }
+
             travelPlans.Add(new TravelPlanDto
             {
                 TravelPlanID = tp.TravelPlanID,
@@ -62,7 +77,10 @@ public class GetFeedQueryHandler : IRequestHandler<GetFeedQuery, List<TravelPlan
                 CreatorId = tp.CreatorId,
                 CreatorName = tp.Creator?.UserName ?? tp.Creator?.Email ?? "Unknown",
                 AverageRating = averageRating,
-                TotalRatings = ratings.Count
+                TotalRatings = ratings.Count,
+                CoverImageUrl = tp.CoverImageUrl,
+                CreatedAt = tp.CreatedAt,
+                Stops = stops
             });
         }
 

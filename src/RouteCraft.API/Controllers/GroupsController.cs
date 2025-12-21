@@ -54,8 +54,9 @@ public class GroupsController : ControllerBase
     {
         try
         {
-            _logger.LogInformation("GetAllGroups endpoint called");
-            var groups = await _groupService.GetAllGroupsAsync();
+            var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            _logger.LogInformation("GetAllGroups endpoint called for user {UserId}", currentUserId);
+            var groups = await _groupService.GetAllGroupsAsync(currentUserId);
             _logger.LogInformation("GetAllGroups returned {Count} groups", groups.Count());
             return Ok(groups);
         }
@@ -72,8 +73,9 @@ public class GroupsController : ControllerBase
     {
         try
         {
-            var group = await _groupService.GetGroupByIdAsync(id);
-            if (group == null) return NotFound(new { message = "Group not found" });
+            var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var group = await _groupService.GetGroupByIdAsync(id, currentUserId);
+            if (group == null) return NotFound(new { message = "Group not found or you don't have permission to view it" });
             return Ok(group);
         }
         catch (Exception ex)
@@ -212,6 +214,105 @@ public class GroupsController : ControllerBase
             return StatusCode(500, new { message = "An error occurred while loading your groups." });
         }
     }
+
+    /// <summary>
+    /// Delete a group (only creator can delete)
+    /// </summary>
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> DeleteGroup(int id)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _groupService.DeleteGroupAsync(userId, id);
+            if (!result)
+            {
+                return BadRequest(new { message = "Failed to delete group. You may not have permission or the group may not exist." });
+            }
+
+            return Ok(new { message = "Group deleted successfully." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting group");
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Reject a group invitation
+    /// </summary>
+    [HttpPost("reject-invitation")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RejectInvitation([FromBody] RejectInvitationRequest request)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+
+        try
+        {
+            var result = await _groupService.RejectGroupInvitationAsync(userId, request.NotificationId);
+            if (!result)
+            {
+                return BadRequest(new { message = "Failed to reject invitation." });
+            }
+            
+            return Ok(new { message = "Invitation rejected." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error rejecting group invitation");
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Remove a member from group (only creator can remove)
+    /// </summary>
+    [HttpDelete("{groupId}/members/{memberId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> RemoveMember(int groupId, string memberId)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var result = await _groupService.RemoveMemberFromGroupAsync(userId, memberId, groupId);
+            if (!result)
+            {
+                return BadRequest(new { message = "Failed to remove member. You may not have permission or the member may not exist." });
+            }
+
+            return Ok(new { message = "Member removed successfully." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error removing member from group");
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+}
+
+public class RejectInvitationRequest
+{
+    public int NotificationId { get; set; }
 }
 
 public class InviteUserRequest

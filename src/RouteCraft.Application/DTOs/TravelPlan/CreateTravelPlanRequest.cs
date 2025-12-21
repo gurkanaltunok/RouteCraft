@@ -12,6 +12,7 @@ public class CreateTravelPlanRequest
     public float? TotalElevationGainInMeters { get; set; }
     public List<CoordinateDto>? RoutePath { get; set; }
     public List<StopDto>? Stops { get; set; }
+    public string? CoverImageUrl { get; set; }
 }
 
 public class StopDto

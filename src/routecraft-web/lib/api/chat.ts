@@ -100,5 +100,16 @@ export const chatApi = {
   getUserGroupChats: async (): Promise<GroupChatDto[]> => {
     return apiClient.get<GroupChatDto[]>('/api/chat/group');
   },
+
+  // Get private chat ID from message ID
+  getPrivateChatIdByMessageId: async (messageId: number): Promise<number | null> => {
+    try {
+      const response = await apiClient.get<{ privateChatId: number }>(`/api/chat/message/${messageId}/private-chat-id`);
+      return response.privateChatId;
+    } catch (error) {
+      console.error('Error getting private chat ID from message ID:', error);
+      return null;
+    }
+  },
 };
 

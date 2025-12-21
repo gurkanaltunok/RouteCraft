@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -59,9 +60,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-        </svg>
+        <Image 
+          src="/trip.png" 
+          alt="Trip" 
+          width={28} 
+          height={28} 
+          className="w-7 h-7"
+        />
       ),
       label: 'Trip',
       href: '/trips',
@@ -69,9 +74,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     },
     {
       icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-        </svg>
+        <Image 
+          src="/hiking.png" 
+          alt="Hiking" 
+          width={28} 
+          height={28} 
+          className="w-7 h-7"
+        />
       ),
       label: 'Hiking',
       href: '/hiking',
@@ -127,7 +136,9 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                     : 'text-gray-700 hover:bg-[#F4F4F2]'
                 } ${item.requiresAuth && !isAuthenticated ? 'opacity-75' : ''}`}
               >
-                {item.icon}
+                <div className={isActive && (item.href === '/hiking' || item.href === '/trips') ? 'invert brightness-0' : ''}>
+                  {item.icon}
+                </div>
                 <span className="font-medium">{item.label}</span>
               </Link>
             );

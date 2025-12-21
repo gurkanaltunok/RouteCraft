@@ -17,6 +17,8 @@ public class TravelPlanDto
     public string CreatorName { get; set; } = string.Empty;
     public List<CoordinateDto>? RoutePath { get; set; }
     public List<StopDto>? Stops { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public class CoordinateDto

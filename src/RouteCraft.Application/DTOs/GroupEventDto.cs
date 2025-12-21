@@ -9,10 +9,9 @@ public class GroupEventDto
     public string Description { get; set; } = string.Empty;
     public DateTime EventDate { get; set; }
     public DateTime? EndDate { get; set; }
-    public string? Location { get; set; }
-    public decimal? Latitude { get; set; }
-    public decimal? Longitude { get; set; }
-    public int? MaxParticipants { get; set; }
+    public int TravelPlanID { get; set; }
+    public string? TravelPlanTitle { get; set; }
+    public string? TravelPlanDescription { get; set; }
     public int CurrentParticipants { get; set; }
     public string CreatedByUserId { get; set; } = string.Empty;
     public string CreatedByUserName { get; set; } = string.Empty;
@@ -27,10 +26,7 @@ public class CreateGroupEventDto
     public string Description { get; set; } = string.Empty;
     public DateTime EventDate { get; set; }
     public DateTime? EndDate { get; set; }
-    public string? Location { get; set; }
-    public decimal? Latitude { get; set; }
-    public decimal? Longitude { get; set; }
-    public int? MaxParticipants { get; set; }
+    public int TravelPlanID { get; set; } // Route/TravelPlan to use for this event
 }
 
 public class GroupEventParticipantDto

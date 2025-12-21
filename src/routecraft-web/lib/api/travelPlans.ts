@@ -28,6 +28,8 @@ export interface TravelPlanDto {
   creatorName: string;
   routePath: CoordinateDto[] | null;
   stops: StopDto[] | null;
+  coverImageUrl?: string | null;
+  createdAt: string;
 }
 
 export interface CreateTravelPlanRequest {
@@ -39,6 +41,7 @@ export interface CreateTravelPlanRequest {
   totalElevationGainInMeters?: number | null;
   routePath?: CoordinateDto[] | null;
   stops?: StopDto[] | null;
+  coverImageUrl?: string | null;
 }
 
 export const travelPlansApi = {
@@ -69,6 +72,12 @@ export const travelPlansApi = {
 
   delete: async (id: number): Promise<void> => {
     return apiClient.delete<void>(`/api/travelplans/${id}`);
+  },
+
+  uploadCoverImage: async (id: number, file: File): Promise<{ imageUrl: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.postForm<{ imageUrl: string }>(`/api/travelplans/${id}/cover-image`, formData);
   },
 
   getFeed: async (skip = 0, take = 20): Promise<TravelPlanDto[]> => {

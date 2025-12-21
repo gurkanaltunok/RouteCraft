@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi } from '@/lib/api/auth';
 import { userApi, UserProfile } from '@/lib/api/user';
-import { followApi } from '@/lib/api/follow';
+import { followApi, UserFollowDto } from '@/lib/api/follow';
+import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 import Header from '../components/Header';
+import Sidebar from '../components/Sidebar';
+import TravelPlanCard from '../components/TravelPlanCard';
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -20,6 +23,16 @@ export default function ProfilePage() {
   // Follow stats
   const [followerCount, setFollowerCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
+  const [followers, setFollowers] = useState<UserFollowDto[]>([]);
+  const [following, setFollowing] = useState<UserFollowDto[]>([]);
+  const [travelPlans, setTravelPlans] = useState<TravelPlanDto[]>([]);
+  
+  // Tab state
+  const [activeTab, setActiveTab] = useState<'routes' | 'followers' | 'following'>('routes');
+  const [isLoadingFollowers, setIsLoadingFollowers] = useState(false);
+  const [isLoadingFollowing, setIsLoadingFollowing] = useState(false);
+  const [isLoadingTravelPlans, setIsLoadingTravelPlans] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   
   // Form state
   const [editData, setEditData] = useState({
@@ -36,20 +49,6 @@ export default function ProfilePage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [isAuthenticated, authLoading, router]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadProfile();
-      checkEmailVerificationStatus();
-      loadFollowStats();
-    }
-  }, [isAuthenticated]);
 
   const loadProfile = async () => {
     try {
@@ -98,6 +97,46 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error('Error loading follow stats:', error);
+    }
+  };
+
+  const loadTravelPlans = async () => {
+    if (!profile?.id) return;
+    setIsLoadingTravelPlans(true);
+    try {
+      const plans = await travelPlansApi.getAll();
+      const userPlans = plans.filter(p => p.creatorId === profile.id);
+      setTravelPlans(userPlans);
+    } catch (error) {
+      console.error('Error loading travel plans:', error);
+    } finally {
+      setIsLoadingTravelPlans(false);
+    }
+  };
+
+  const loadFollowers = async () => {
+    if (!profile?.id) return;
+    setIsLoadingFollowers(true);
+    try {
+      const data = await followApi.getFollowers(profile.id);
+      setFollowers(data);
+    } catch (error) {
+      console.error('Error loading followers:', error);
+    } finally {
+      setIsLoadingFollowers(false);
+    }
+  };
+
+  const loadFollowing = async () => {
+    if (!profile?.id) return;
+    setIsLoadingFollowing(true);
+    try {
+      const data = await followApi.getFollowing(profile.id);
+      setFollowing(data);
+    } catch (error) {
+      console.error('Error loading following:', error);
+    } finally {
+      setIsLoadingFollowing(false);
     }
   };
 
@@ -236,6 +275,40 @@ export default function ProfilePage() {
     return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
   };
 
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login');
+    }
+  }, [isAuthenticated, authLoading, router]);
+
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login');
+    }
+  }, [isAuthenticated, authLoading, router]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadProfile();
+      checkEmailVerificationStatus();
+      loadFollowStats();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (profile?.id) {
+      if (activeTab === 'routes') {
+        loadTravelPlans();
+      } else if (activeTab === 'followers') {
+        loadFollowers();
+      } else if (activeTab === 'following') {
+        loadFollowing();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, activeTab]);
+
   if (authLoading || isLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
@@ -259,9 +332,13 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
-      <Header />
+      <Header onSearch={() => {}} />
 
-      <div className="flex-1 flex items-center justify-center px-4 py-12">
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+        
+        <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto" style={{ minHeight: 'calc(100vh - 4rem)' }}>
+          <div className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="max-w-3xl w-full">
           <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8">
             <div className="flex items-center justify-between mb-8">
@@ -404,15 +481,25 @@ export default function ProfilePage() {
               </div>
 
               {/* Follow Stats */}
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-200">
+              <div className="flex justify-center gap-12 pt-4 border-t border-gray-200">
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-[#1C4633]">{followerCount}</div>
-                  <div className="text-sm text-gray-600 mt-1">Followers</div>
+                  <div className="text-2xl font-bold text-[#1C4633]">{profile?.id ? travelPlans.length : 0}</div>
+                  <div className="text-sm text-gray-600 mt-1">Routes</div>
                 </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-[#1C4633]">{followingCount}</div>
-                  <div className="text-sm text-gray-600 mt-1">Following</div>
-                </div>
+                <button
+                  onClick={() => setActiveTab('followers')}
+                  className={`text-center transition-colors ${activeTab === 'followers' ? 'text-[#1C4633]' : 'text-gray-600 hover:text-[#1C4633]'}`}
+                >
+                  <div className="text-2xl font-bold">{followerCount}</div>
+                  <div className="text-sm mt-1">Followers</div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('following')}
+                  className={`text-center transition-colors ${activeTab === 'following' ? 'text-[#1C4633]' : 'text-gray-600 hover:text-[#1C4633]'}`}
+                >
+                  <div className="text-2xl font-bold">{followingCount}</div>
+                  <div className="text-sm mt-1">Following</div>
+                </button>
               </div>
 
               {/* Verification Code Input */}
@@ -466,7 +553,192 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
+
+          {/* Tabs */}
+          <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 mt-6">
+            <div className="flex border-b border-gray-200">
+              <button
+                onClick={() => setActiveTab('routes')}
+                className={`flex-1 px-6 py-4 font-medium transition-all ${
+                  activeTab === 'routes'
+                    ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                    : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                  </svg>
+                  Routes ({travelPlans.length})
+                </div>
+              </button>
+              <button
+                onClick={() => setActiveTab('followers')}
+                className={`flex-1 px-6 py-4 font-medium transition-all ${
+                  activeTab === 'followers'
+                    ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                    : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  Followers ({followerCount})
+                </div>
+              </button>
+              <button
+                onClick={() => setActiveTab('following')}
+                className={`flex-1 px-6 py-4 font-medium transition-all ${
+                  activeTab === 'following'
+                    ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                    : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-2">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  Following ({followingCount})
+                </div>
+              </button>
+            </div>
+
+            {/* Tab Content */}
+            <div className="p-6">
+              {activeTab === 'routes' && (
+                <div>
+                  {isLoadingTravelPlans ? (
+                    <div className="text-center py-12">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
+                      <p className="mt-4 text-gray-600">Loading routes...</p>
+                    </div>
+                  ) : travelPlans.length === 0 ? (
+                    <div className="text-center py-12">
+                      <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                      </svg>
+                      <p className="text-gray-500 text-lg font-medium">No routes created yet</p>
+                      <p className="text-gray-400 text-sm mt-2">You haven't created any routes</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {travelPlans.map((plan) => (
+                        <TravelPlanCard key={plan.travelPlanID} travelPlan={plan} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'followers' && (
+                <div>
+                  {isLoadingFollowers ? (
+                    <div className="text-center py-12">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
+                      <p className="mt-4 text-gray-600">Loading followers...</p>
+                    </div>
+                  ) : followers.length === 0 ? (
+                    <div className="text-center py-12">
+                      <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                      </svg>
+                      <p className="text-gray-500 text-lg font-medium">No followers yet</p>
+                      <p className="text-gray-400 text-sm mt-2">You don't have any followers</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {followers.map((follow) => (
+                        <div
+                          key={follow.userFollowID}
+                          className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200"
+                          onClick={() => router.push(`/profile/${follow.followerId}`)}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
+                              {follow.followerImageUrl ? (
+                                <img
+                                  src={follow.followerImageUrl}
+                                  alt={follow.followerName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-white font-bold text-lg">
+                                  {follow.followerName?.[0]?.toUpperCase() || 'U'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-[#1C4633] truncate">{follow.followerName}</p>
+                              <p className="text-sm text-gray-500">Follower</p>
+                            </div>
+                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                            </svg>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'following' && (
+                <div>
+                  {isLoadingFollowing ? (
+                    <div className="text-center py-12">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
+                      <p className="mt-4 text-gray-600">Loading following...</p>
+                    </div>
+                  ) : following.length === 0 ? (
+                    <div className="text-center py-12">
+                      <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                      <p className="text-gray-500 text-lg font-medium">Not following anyone yet</p>
+                      <p className="text-gray-400 text-sm mt-2">You aren't following anyone</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {following.map((follow) => (
+                        <div
+                          key={follow.userFollowID}
+                          className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200"
+                          onClick={() => router.push(`/profile/${follow.followingId}`)}
+                        >
+                          <div className="flex items-center gap-4">
+                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
+                              {follow.followingImageUrl ? (
+                                <img
+                                  src={follow.followingImageUrl}
+                                  alt={follow.followingName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-white font-bold text-lg">
+                                  {follow.followingName?.[0]?.toUpperCase() || 'U'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-[#1C4633] truncate">{follow.followingName}</p>
+                              <p className="text-sm text-gray-500">Following</p>
+                            </div>
+                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                            </svg>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
+          </div>
+        </main>
       </div>
     </div>
   );

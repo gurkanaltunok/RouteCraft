@@ -8,10 +8,9 @@ export interface GroupEventDto {
   description: string;
   eventDate: string;
   endDate: string | null;
-  location: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  maxParticipants: number | null;
+  travelPlanID: number;
+  travelPlanTitle?: string | null;
+  travelPlanDescription?: string | null;
   currentParticipants: number;
   createdByUserId: string;
   createdByUserName: string;
@@ -25,10 +24,7 @@ export interface CreateGroupEventDto {
   description: string;
   eventDate: string;
   endDate?: string | null;
-  location?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  maxParticipants?: number | null;
+  travelPlanID: number;
 }
 
 export const groupEventsApi = {
@@ -46,6 +42,14 @@ export const groupEventsApi = {
 
   leaveEvent: async (eventId: number): Promise<void> => {
     return apiClient.post<void>(`/api/groupevents/${eventId}/leave`, {});
+  },
+
+  updateEvent: async (eventId: number, event: CreateGroupEventDto): Promise<GroupEventDto> => {
+    return apiClient.put<GroupEventDto>(`/api/groupevents/${eventId}`, event);
+  },
+
+  deleteEvent: async (eventId: number): Promise<void> => {
+    return apiClient.delete<void>(`/api/groupevents/${eventId}`);
   },
 };
 

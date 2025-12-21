@@ -18,6 +18,7 @@ public class GetGroupEventsQueryHandler : IRequestHandler<GetGroupEventsQuery, L
     {
         var events = await _context.GroupEvents
             .Include(ge => ge.Group)
+            .Include(ge => ge.TravelPlan)
             .Include(ge => ge.CreatedByUser)
             .Include(ge => ge.Participants)
             .Where(ge => ge.GroupID == request.GroupID && !ge.IsDeleted)
@@ -47,10 +48,9 @@ public class GetGroupEventsQueryHandler : IRequestHandler<GetGroupEventsQuery, L
             Description = ge.Description,
             EventDate = ge.EventDate,
             EndDate = ge.EndDate,
-            Location = ge.Location,
-            Latitude = ge.Latitude,
-            Longitude = ge.Longitude,
-            MaxParticipants = ge.MaxParticipants,
+            TravelPlanID = ge.TravelPlanID,
+            TravelPlanTitle = ge.TravelPlan?.Title,
+            TravelPlanDescription = ge.TravelPlan?.Description,
             CurrentParticipants = ge.Participants.Count(p => !p.IsDeleted),
             CreatedByUserId = ge.CreatedByUserId,
             CreatedByUserName = ge.CreatedByUser.UserName ?? string.Empty,

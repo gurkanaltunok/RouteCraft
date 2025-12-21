@@ -353,17 +353,21 @@ public static class SeedData
             await context.SaveChangesAsync();
         }
 
-        // Create group
+        // Create group (only if we have users)
         var existingGroup = await context.Groups
             .FirstOrDefaultAsync(g => g.Name == "crazyhikers");
 
-        if (existingGroup == null)
+        if (existingGroup == null && createdUsers.Count > 0)
         {
+            // Use first user as creator
+            var creatorId = createdUsers[0].Id;
+            
             var group = new Group
             {
                 Name = "crazyhikers",
                 Description = "Crazy mountaineers group",
-                ActivityTypeID = activityType.ActivityTypeID,
+                IsPublic = true,
+                CreatorId = creatorId,
                 IsDeleted = false
             };
 
@@ -372,7 +376,7 @@ public static class SeedData
 
             Console.WriteLine($"Group created: {group.Name} (ID: {group.GroupID})");
 
-            // Add users to group (first user is admin)
+            // Add users to group
             for (int i = 0; i < createdUsers.Count; i++)
             {
                 var user = createdUsers[i];

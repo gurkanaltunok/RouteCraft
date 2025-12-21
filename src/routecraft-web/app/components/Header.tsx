@@ -39,20 +39,14 @@ export default function Header({ onSearch }: HeaderProps) {
 
       {/* User Menu */}
       <div className="flex items-center space-x-4">
+        <Link
+          href="/discover"
+          className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#1C4633] transition-colors"
+        >
+          Discover
+        </Link>
         {isAuthenticated ? (
           <>
-            <Link
-              href="/feed"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#1C4633] transition-colors hidden md:block"
-            >
-              Feed
-            </Link>
-            <Link
-              href="/discover"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#1C4633] transition-colors hidden md:block"
-            >
-              Discover
-            </Link>
             <NotificationBell />
             <Link
               href="/profile"

@@ -29,6 +29,32 @@ public class GetPrivateChatMessagesQueryHandler : IRequestHandler<GetPrivateChat
             throw new UnauthorizedAccessException("You are not a participant of this private chat.");
         }
 
+        // Mark messages as read BEFORE querying (so DTOs have correct IsRead values)
+        var unreadMessages = await _context.ChatMessages
+            .Where(m => m.PrivateChatId == request.PrivateChatId && 
+                       !m.IsRead && 
+                       m.SenderId != request.UserId &&
+                       !m.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        foreach (var msg in unreadMessages)
+        {
+            msg.IsRead = true;
+        }
+
+        // Update last read time
+        if (privateChat.User1Id == request.UserId)
+        {
+            privateChat.User1LastReadAt = DateTime.UtcNow;
+        }
+        else
+        {
+            privateChat.User2LastReadAt = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        // Now query messages with updated IsRead values
         var query = _context.ChatMessages
             .Include(m => m.Sender)
             .Where(m => m.PrivateChatId == request.PrivateChatId && !m.IsDeleted)
@@ -58,31 +84,6 @@ public class GetPrivateChatMessagesQueryHandler : IRequestHandler<GetPrivateChat
                 IsRead = m.IsRead
             })
             .ToListAsync(cancellationToken);
-
-        // Mark messages as read
-        var unreadMessages = await _context.ChatMessages
-            .Where(m => m.PrivateChatId == request.PrivateChatId && 
-                       !m.IsRead && 
-                       m.SenderId != request.UserId &&
-                       !m.IsDeleted)
-            .ToListAsync(cancellationToken);
-
-        foreach (var msg in unreadMessages)
-        {
-            msg.IsRead = true;
-        }
-
-        // Update last read time
-        if (privateChat.User1Id == request.UserId)
-        {
-            privateChat.User1LastReadAt = DateTime.UtcNow;
-        }
-        else
-        {
-            privateChat.User2LastReadAt = DateTime.UtcNow;
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
 
         return messages.OrderBy(m => m.SentAt).ToList();
     }

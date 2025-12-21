@@ -2,19 +2,24 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { followApi, UserProfileSummaryDto, UserFollowDto } from '@/lib/api/follow';
 import { chatApi } from '@/lib/api/chat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import Header from '@/app/components/Header';
+import Sidebar from '@/app/components/Sidebar';
+import TravelPlanCard from '@/app/components/TravelPlanCard';
 
 export default function ProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const { user: currentUser, isAuthenticated } = useAuth();
+  const { user: currentUser, isAuthenticated, isLoading: authLoading } = useAuth();
   const { showToast } = useToast();
   const userId = params.userId as string;
 
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfileSummaryDto | null>(null);
   const [followers, setFollowers] = useState<UserFollowDto[]>([]);
   const [following, setFollowing] = useState<UserFollowDto[]>([]);
@@ -23,72 +28,134 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isTogglingFollow, setIsTogglingFollow] = useState(false);
+  const [isLoadingFollowers, setIsLoadingFollowers] = useState(false);
+  const [isLoadingFollowing, setIsLoadingFollowing] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
+  
+  // Check token on mount and when dependencies change
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const token = !!localStorage.getItem('auth_token');
+      setHasToken(token);
+    }
+  }, [userId, isAuthenticated]); // Re-check when userId or auth state changes
 
   useEffect(() => {
-    if (userId) {
+    if (userId && !authLoading) {
       loadProfile();
-      loadTravelPlans();
+      // Load travel plans only if authenticated (has token)
+      if (hasToken) {
+        loadTravelPlans();
+      }
     }
-  }, [userId]);
+  }, [userId, authLoading, hasToken]);
 
   useEffect(() => {
     if (profile) {
       setIsFollowing(profile.isFollowing);
-      if (activeTab === 'followers') {
-        loadFollowers();
-      } else if (activeTab === 'following') {
-        loadFollowing();
+      // Only load followers/following if authenticated
+      if (hasToken) {
+        if (activeTab === 'followers') {
+          loadFollowers();
+        } else if (activeTab === 'following') {
+          loadFollowing();
+        }
       }
     }
-  }, [profile, activeTab]);
+  }, [profile, activeTab, hasToken]);
 
   const loadProfile = async () => {
-    if (!isAuthenticated) {
-      setIsLoading(false);
-      return;
-    }
-
     try {
       const data = await followApi.getUserProfile(userId);
       setProfile(data);
       setIsFollowing(data.isFollowing);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading profile:', error);
+      showToast(error?.message || 'Failed to load profile', 'error');
+      setProfile(null); // Ensure profile is set to null on error
     } finally {
       setIsLoading(false);
     }
   };
 
   const loadTravelPlans = async () => {
+    // Only load travel plans if user is authenticated
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (!token) {
+      return; // Don't try to load if not authenticated
+    }
+    
     try {
       const plans = await travelPlansApi.getAll();
       const userPlans = plans.filter(p => p.creatorId === userId);
       setTravelPlans(userPlans);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading travel plans:', error);
+      // Don't show error toast if it's 401 - user might not be authenticated
+      // This is expected for anonymous users viewing profiles
+      if (error?.status !== 401) {
+        console.error('Error loading travel plans (non-401):', error);
+      }
     }
   };
 
   const loadFollowers = async () => {
+    // Only load if authenticated
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (!token) {
+      setIsLoadingFollowers(false);
+      return;
+    }
+    
+    setIsLoadingFollowers(true);
     try {
       const data = await followApi.getFollowers(userId);
       setFollowers(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading followers:', error);
+      // Don't show error for 401 - expected for anonymous users
+      if (error?.status !== 401) {
+        showToast('Failed to load followers', 'error');
+      }
+    } finally {
+      setIsLoadingFollowers(false);
     }
   };
 
   const loadFollowing = async () => {
+    // Only load if authenticated
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (!token) {
+      setIsLoadingFollowing(false);
+      return;
+    }
+    
+    setIsLoadingFollowing(true);
     try {
       const data = await followApi.getFollowing(userId);
       setFollowing(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error loading following:', error);
+      // Don't show error for 401 - expected for anonymous users
+      if (error?.status !== 401) {
+        showToast('Failed to load following', 'error');
+      }
+    } finally {
+      setIsLoadingFollowing(false);
     }
   };
 
   const handleToggleFollow = async () => {
-    if (!isAuthenticated || !profile || isTogglingFollow) return;
+    if (!profile || isTogglingFollow) {
+      return;
+    }
+
+    // Check if token exists - this is the real authentication check
+    const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+    if (!token) {
+      showToast('Please log in to follow users', 'error');
+      return;
+    }
 
     setIsTogglingFollow(true);
     try {
@@ -103,33 +170,57 @@ export default function ProfilePage() {
         setProfile((prev) => prev ? { ...prev, isFollowing: true, followerCount: prev.followerCount + 1 } : null);
         showToast('Following', 'success');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error toggling follow:', error);
-      showToast('An error occurred', 'error');
+      const errorMessage = error?.message || 'An error occurred';
+      showToast(errorMessage, 'error');
     } finally {
       setIsTogglingFollow(false);
     }
   };
 
   const handleStartChat = async () => {
-    if (!isAuthenticated || !currentUser) return;
+    if (!hasToken || !currentUser) return;
     
     try {
       const chat = await chatApi.getOrCreatePrivateChat(userId);
-      // TODO: Open chat widget with this chat
-      showToast('Chat created! You can send messages from the chat widget.', 'success');
-    } catch (error) {
+      
+      // Dispatch custom event to open chat in ChatWidget
+      const event = new CustomEvent('openChat', {
+        detail: { privateChatId: chat.privateChatID }
+      });
+      window.dispatchEvent(event);
+      
+      showToast('Chat opened!', 'success');
+    } catch (error: any) {
       console.error('Error starting chat:', error);
-      showToast('An error occurred while creating chat.', 'error');
+      const errorMessage = error?.message || 'An error occurred while creating chat.';
+      
+      // Check if it's a follow-related error - show English message
+      if (errorMessage.toLowerCase().includes('follow') || errorMessage.toLowerCase().includes('follow each other')) {
+        showToast('You can only send messages to users you follow and who follow you back. Please follow each other first.', 'error');
+      } else {
+        showToast(errorMessage, 'error');
+      }
     }
   };
 
-  if (isLoading) {
+  const handleSearch = (query: string) => {
+    // Search functionality can be added later if needed
+  };
+
+  const formatDistance = (meters: number | null) => {
+    if (!meters) return 'Unknown';
+    if (meters < 1000) return `${Math.round(meters)}m`;
+    return `${(meters / 1000).toFixed(1)}km`;
+  };
+
+  if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading profile...</p>
         </div>
       </div>
     );
@@ -137,15 +228,21 @@ export default function ProfilePage() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-gray-600">User not found</p>
-          <button
-            onClick={() => router.push('/')}
-            className="mt-4 text-blue-600 hover:text-blue-700"
-          >
-            Back to Home
-          </button>
+      <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+        <Header onSearch={handleSearch} />
+        <div className="flex flex-1 overflow-hidden">
+          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+          <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto" style={{ minHeight: 'calc(100vh - 4rem)' }}>
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 text-center">
+              <p className="text-gray-600 text-lg mb-4">User not found</p>
+              <button
+                onClick={() => router.push('/discover')}
+                className="px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-colors"
+              >
+                Back to Discover
+              </button>
+            </div>
+          </main>
         </div>
       </div>
     );
@@ -154,219 +251,300 @@ export default function ProfilePage() {
   const isOwnProfile = currentUser?.userId === userId;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 py-6">
-          <button
-            onClick={() => router.push('/')}
-            className="text-gray-600 hover:text-gray-900 mb-4 flex items-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Home
-          </button>
+    <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <Header onSearch={handleSearch} />
 
-          {/* Profile Header */}
-          <div className="flex items-start gap-6">
-            <div className="w-24 h-24 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden flex-shrink-0">
-              {profile.profileImageUrl ? (
-                <img src={profile.profileImageUrl} alt={profile.userName} className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-3xl text-gray-600 font-medium">
-                  {profile.userName[0]?.toUpperCase() || 'U'}
-                </span>
-              )}
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+        <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto" style={{ minHeight: 'calc(100vh - 4rem)' }}>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {/* Profile Header */}
+            <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8 mb-6">
+              <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
+                {/* Avatar */}
+                <div className="w-32 h-32 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-4 ring-[#1C4633]/20">
+                  {profile.profileImageUrl ? (
+                    <img
+                      src={profile.profileImageUrl}
+                      alt={profile.userName}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        const fallback = e.currentTarget.nextElementSibling as HTMLElement;
+                        if (fallback) fallback.style.display = 'flex';
+                      }}
+                    />
+                  ) : null}
+                  <span className={`text-4xl text-white font-bold ${profile.profileImageUrl ? 'hidden' : ''}`}>
+                    {profile.userName?.[0]?.toUpperCase() || 'U'}
+                  </span>
+                </div>
+
+                {/* User Info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                      <h1 className="text-3xl font-bold text-[#1C4633] mb-2">{profile.userName || 'Unknown User'}</h1>
+                      {profile.email && (
+                        <p className="text-gray-600 mb-3">{profile.email}</p>
+                      )}
+                      {profile.bio ? (
+                        <p className="text-gray-700 text-base leading-relaxed mb-4 max-w-2xl">{profile.bio}</p>
+                      ) : (
+                        <p className="text-gray-400 italic text-sm mb-4">No bio available</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Stats */}
+                  <div className="flex gap-8 mb-6">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-[#1C4633]">{profile.travelPlanCount}</div>
+                      <div className="text-sm text-gray-600 mt-1">Routes</div>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('followers')}
+                      className={`text-center transition-colors ${activeTab === 'followers' ? 'text-[#1C4633]' : 'text-gray-600 hover:text-[#1C4633]'}`}
+                    >
+                      <div className="text-2xl font-bold">{profile.followerCount}</div>
+                      <div className="text-sm mt-1">Followers</div>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('following')}
+                      className={`text-center transition-colors ${activeTab === 'following' ? 'text-[#1C4633]' : 'text-gray-600 hover:text-[#1C4633]'}`}
+                    >
+                      <div className="text-2xl font-bold">{profile.followingCount}</div>
+                      <div className="text-sm mt-1">Following</div>
+                    </button>
+                  </div>
+
+                  {/* Actions */}
+                  {!isOwnProfile && hasToken && (
+                    <div className="flex gap-3">
+                      <button
+                        onClick={handleToggleFollow}
+                        disabled={isTogglingFollow}
+                        className={`px-6 py-2 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isFollowing
+                            ? 'bg-gray-200 text-gray-900 hover:bg-gray-300 border border-gray-300'
+                            : 'bg-[#1C4633] text-white hover:bg-[#1C4633]/90 shadow-md hover:shadow-lg'
+                        }`}
+                      >
+                        {isTogglingFollow ? (
+                          <span className="flex items-center gap-2">
+                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                            Loading...
+                          </span>
+                        ) : isFollowing ? (
+                          'Unfollow'
+                        ) : (
+                          'Follow'
+                        )}
+                      </button>
+                      <button
+                        onClick={handleStartChat}
+                        className="px-6 py-2 rounded-lg font-medium bg-[#DA922B] text-white hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg flex items-center gap-2"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                        </svg>
+                        Send Message
+                      </button>
+                    </div>
+                  )}
+                  {isOwnProfile && (
+                    <Link
+                      href="/profile"
+                      className="inline-block px-6 py-2 rounded-lg font-medium bg-[#1C4633] text-white hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg"
+                    >
+                      Edit Profile
+                    </Link>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="flex-1">
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">{profile.userName}</h1>
-              {profile.email && (
-                <p className="text-gray-600 mb-2">{profile.email}</p>
-              )}
-              {profile.bio && (
-                <p className="text-gray-600 mb-4">{profile.bio}</p>
-              )}
-
-              {/* Stats */}
-              <div className="flex gap-6 mb-4">
-                <div>
-                  <span className="font-semibold text-gray-900">{profile.travelPlanCount}</span>
-                  <span className="text-gray-600 ml-1">Routes</span>
-                </div>
+            {/* Tabs */}
+            <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 mb-6">
+              <div className="flex border-b border-gray-200">
+                <button
+                  onClick={() => setActiveTab('plans')}
+                  className={`flex-1 px-6 py-4 font-medium transition-all ${
+                    activeTab === 'plans'
+                      ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                      : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                    Routes ({travelPlans.length})
+                  </div>
+                </button>
                 <button
                   onClick={() => setActiveTab('followers')}
-                  className="hover:text-blue-600 transition-colors"
+                  className={`flex-1 px-6 py-4 font-medium transition-all ${
+                    activeTab === 'followers'
+                      ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                      : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                  }`}
                 >
-                  <span className="font-semibold text-gray-900">{profile.followerCount}</span>
-                  <span className="text-gray-600 ml-1">Followers</span>
+                  <div className="flex items-center justify-center gap-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    Followers ({profile.followerCount})
+                  </div>
                 </button>
                 <button
                   onClick={() => setActiveTab('following')}
-                  className="hover:text-blue-600 transition-colors"
+                  className={`flex-1 px-6 py-4 font-medium transition-all ${
+                    activeTab === 'following'
+                      ? 'text-[#1C4633] border-b-2 border-[#1C4633] bg-[#1C4633]/5'
+                      : 'text-gray-600 hover:text-[#1C4633] hover:bg-gray-50'
+                  }`}
                 >
-                  <span className="font-semibold text-gray-900">{profile.followingCount}</span>
-                  <span className="text-gray-600 ml-1">Following</span>
+                  <div className="flex items-center justify-center gap-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    Following ({profile.followingCount})
+                  </div>
                 </button>
               </div>
 
-              {/* Actions */}
-              {!isOwnProfile && (
-                <div className="flex gap-3">
-                  <button
-                    onClick={handleToggleFollow}
-                    disabled={isTogglingFollow}
-                    className={`px-6 py-2 rounded-lg font-medium transition-colors ${
-                      isFollowing
-                        ? 'bg-gray-200 text-gray-900 hover:bg-gray-300'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {isTogglingFollow ? 'Loading...' : isFollowing ? 'Unfollow' : 'Follow'}
-                  </button>
-                  <button
-                    onClick={handleStartChat}
-                    className="px-6 py-2 rounded-lg font-medium bg-gray-100 text-gray-900 hover:bg-gray-200 transition-colors"
-                  >
-                    Send Message
-                  </button>
-                </div>
-              )}
+              {/* Tab Content */}
+              <div className="p-6">
+                {activeTab === 'plans' && (
+                  <div>
+                    {travelPlans.length === 0 ? (
+                      <div className="text-center py-12">
+                        <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                        </svg>
+                        <p className="text-gray-500 text-lg font-medium">No routes created yet</p>
+                        <p className="text-gray-400 text-sm mt-2">This user hasn't created any routes</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {travelPlans.map((plan) => (
+                          <TravelPlanCard key={plan.travelPlanID} travelPlan={plan} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'followers' && (
+                  <div>
+                    {isLoadingFollowers ? (
+                      <div className="text-center py-12">
+                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
+                        <p className="mt-4 text-gray-600">Loading followers...</p>
+                      </div>
+                    ) : followers.length === 0 ? (
+                      <div className="text-center py-12">
+                        <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <p className="text-gray-500 text-lg font-medium">No followers yet</p>
+                        <p className="text-gray-400 text-sm mt-2">This user doesn't have any followers</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {followers.map((follow) => (
+                          <div
+                            key={follow.userFollowID}
+                            className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200"
+                            onClick={() => router.push(`/profile/${follow.followerId}`)}
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
+                                {follow.followerImageUrl ? (
+                                  <img
+                                    src={follow.followerImageUrl}
+                                    alt={follow.followerName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-white font-bold text-lg">
+                                    {follow.followerName?.[0]?.toUpperCase() || 'U'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-[#1C4633] truncate">{follow.followerName}</p>
+                                <p className="text-sm text-gray-500">Follower</p>
+                              </div>
+                              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                              </svg>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'following' && (
+                  <div>
+                    {isLoadingFollowing ? (
+                      <div className="text-center py-12">
+                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#1C4633]"></div>
+                        <p className="mt-4 text-gray-600">Loading following...</p>
+                      </div>
+                    ) : following.length === 0 ? (
+                      <div className="text-center py-12">
+                        <svg className="w-16 h-16 text-gray-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <p className="text-gray-500 text-lg font-medium">Not following anyone yet</p>
+                        <p className="text-gray-400 text-sm mt-2">This user isn't following anyone</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {following.map((follow) => (
+                          <div
+                            key={follow.userFollowID}
+                            className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200"
+                            onClick={() => router.push(`/profile/${follow.followingId}`)}
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
+                                {follow.followingImageUrl ? (
+                                  <img
+                                    src={follow.followingImageUrl}
+                                    alt={follow.followingName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="text-white font-bold text-lg">
+                                    {follow.followingName?.[0]?.toUpperCase() || 'U'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-[#1C4633] truncate">{follow.followingName}</p>
+                                <p className="text-sm text-gray-500">Following</p>
+                              </div>
+                              <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                              </svg>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 py-6">
-        {/* Tabs */}
-        <div className="flex border-b border-gray-200 mb-6">
-          <button
-            onClick={() => setActiveTab('plans')}
-            className={`px-6 py-3 font-medium transition-colors ${
-              activeTab === 'plans'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Routes
-          </button>
-          <button
-            onClick={() => setActiveTab('followers')}
-            className={`px-6 py-3 font-medium transition-colors ${
-              activeTab === 'followers'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Followers
-          </button>
-          <button
-            onClick={() => setActiveTab('following')}
-            className={`px-6 py-3 font-medium transition-colors ${
-              activeTab === 'following'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Following
-          </button>
-        </div>
-
-        {/* Tab Content */}
-        {activeTab === 'plans' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {travelPlans.length === 0 ? (
-              <div className="col-span-full text-center py-12 text-gray-500">
-                <p>No routes created yet</p>
-              </div>
-            ) : (
-              travelPlans.map((plan) => (
-                <div
-                  key={plan.travelPlanID}
-                  onClick={() => router.push(`/routes/${plan.travelPlanID}`)}
-                  className="bg-white rounded-lg shadow-md p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                >
-                  <h3 className="font-semibold text-lg mb-2">{plan.title}</h3>
-                  <p className="text-gray-600 text-sm mb-3 line-clamp-2">{plan.description}</p>
-                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                    <span>{plan.totalDistanceInMeters ? `${(plan.totalDistanceInMeters / 1000).toFixed(1)} km` : '-'}</span>
-                    <span>⭐ {plan.averageRating.toFixed(1)}</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {activeTab === 'followers' && (
-          <div className="bg-white rounded-lg shadow-md">
-            {followers.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <p>No followers yet</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {followers.map((follow) => (
-                  <div
-                    key={follow.userFollowID}
-                    className="p-4 flex items-center gap-4 hover:bg-gray-50 cursor-pointer"
-                    onClick={() => router.push(`/profile/${follow.followerId}`)}
-                  >
-                    <div className="w-12 h-12 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden">
-                      {follow.followerImageUrl ? (
-                        <img src={follow.followerImageUrl} alt={follow.followerName} />
-                      ) : (
-                        <span className="text-gray-600 font-medium">
-                          {follow.followerName[0]?.toUpperCase() || 'U'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium">{follow.followerName}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'following' && (
-          <div className="bg-white rounded-lg shadow-md">
-            {following.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <p>Not following anyone yet</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-200">
-                {following.map((follow) => (
-                  <div
-                    key={follow.userFollowID}
-                    className="p-4 flex items-center gap-4 hover:bg-gray-50 cursor-pointer"
-                    onClick={() => router.push(`/profile/${follow.followingId}`)}
-                  >
-                    <div className="w-12 h-12 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden">
-                      {follow.followingImageUrl ? (
-                        <img src={follow.followingImageUrl} alt={follow.followingName} />
-                      ) : (
-                        <span className="text-gray-600 font-medium">
-                          {follow.followingName[0]?.toUpperCase() || 'U'}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium">{follow.followingName}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        </main>
       </div>
     </div>
   );
 }
-

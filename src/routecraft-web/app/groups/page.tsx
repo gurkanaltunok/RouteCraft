@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
-import { groupsApi, GroupDto, CreateGroupDto, activityTypesApi, ActivityTypeDto } from '@/lib/api/groups';
+import { groupsApi, GroupDto, CreateGroupDto } from '@/lib/api/groups';
 
 export default function GroupsPage() {
   const { isAuthenticated, isLoading: authLoading, user } = useAuth();
@@ -15,13 +15,12 @@ export default function GroupsPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [groups, setGroups] = useState<GroupDto[]>([]);
   const [userGroups, setUserGroups] = useState<GroupDto[]>([]);
-  const [activityTypes, setActivityTypes] = useState<ActivityTypeDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
   const [groupForm, setGroupForm] = useState<CreateGroupDto>({
     name: '',
     description: '',
-    activityTypeID: 0,
+    isPublic: true,
   });
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
 
@@ -49,9 +48,6 @@ export default function GroupsPage() {
       
       // Load user's groups (groups where user is a member)
       await loadUserGroups();
-      
-      // Load activity types
-      await loadActivityTypes();
     } catch (error: any) {
       console.error('=== ERROR LOADING GROUPS ===');
       console.error('Error object:', error);
@@ -86,20 +82,6 @@ export default function GroupsPage() {
     }
   };
 
-  const loadActivityTypes = async () => {
-    try {
-      const types = await activityTypesApi.getAll();
-      console.log('Activity types loaded:', types);
-      setActivityTypes(types);
-      if (types.length === 0) {
-        showToast('No activity types available. Please contact administrator.', 'warning');
-      }
-    } catch (error) {
-      console.error('Error loading activity types:', error);
-      showToast('Failed to load activity types. Please try again.', 'error');
-      setActivityTypes([]);
-    }
-  };
 
   const handleSearch = (query: string) => {
     // Search functionality can be added later
@@ -132,7 +114,7 @@ export default function GroupsPage() {
   };
 
   const handleCreateGroup = async () => {
-    if (!groupForm.name.trim() || !groupForm.activityTypeID) {
+    if (!groupForm.name.trim()) {
       showToast('Please fill in all required fields', 'error');
       return;
     }
@@ -145,7 +127,7 @@ export default function GroupsPage() {
       setGroupForm({
         name: '',
         description: '',
-        activityTypeID: 0,
+        isPublic: true,
       });
       // Reload groups (creator is automatically added as member)
       await loadGroups();
@@ -180,16 +162,22 @@ export default function GroupsPage() {
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-        <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto">
-          <div className="p-4 md:p-6">
+        <main className="flex-1 lg:ml-64 transition-all duration-300 overflow-y-auto" style={{ minHeight: 'calc(100vh - 4rem)' }}>
+          <div className="p-4 md:p-6 lg:p-8">
             {/* Header */}
-            <div className="mb-8">
-              <div className="flex justify-between items-center mb-4">
-                <h1 className="text-3xl font-bold text-[#1C4633]">Explore Groups</h1>
+            <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-6 mb-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                  <h1 className="text-3xl font-bold text-[#1C4633] mb-2">Explore Groups</h1>
+                  <p className="text-gray-600">Discover and join groups with similar interests</p>
+                </div>
                 <button
                   onClick={() => setShowCreateGroupModal(true)}
-                  className="px-6 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-colors font-medium"
+                  className="px-6 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg font-medium flex items-center gap-2"
                 >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
                   Create Group
                 </button>
               </div>
@@ -197,9 +185,9 @@ export default function GroupsPage() {
 
             {/* Groups Grid */}
             {groups.length === 0 ? (
-              <div className="text-center py-20">
+              <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-12 text-center">
                 <svg
-                  className="w-24 h-24 text-gray-300 mx-auto mb-4"
+                  className="w-24 h-24 text-gray-300 mx-auto mb-6"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -211,78 +199,101 @@ export default function GroupsPage() {
                     d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
                   />
                 </svg>
-                <h3 className="text-xl font-semibold text-gray-700 mb-2">No groups found</h3>
-                <p className="text-gray-500">There are no groups available at the moment.</p>
+                <h3 className="text-2xl font-semibold text-gray-700 mb-3">No groups found</h3>
+                <p className="text-gray-500 mb-6">There are no groups available at the moment.</p>
+                <button
+                  onClick={() => setShowCreateGroupModal(true)}
+                  className="px-6 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg font-medium inline-flex items-center gap-2"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Create First Group
+                </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {groups.map((group) => (
-                  <div
-                    key={group.groupID}
-                    className="bg-white rounded-lg border border-[#1C4633]/20 overflow-hidden hover:shadow-lg transition-all duration-200 cursor-pointer group"
-                    onClick={() => handleViewGroup(group.groupID)}
-                  >
-                    {/* Group Image/Icon Placeholder */}
-                    <div className="relative w-full h-40 bg-[#F4F4F2] overflow-hidden">
-                      <div className="w-full h-full flex items-center justify-center">
-                        <svg
-                          width="60"
-                          height="60"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="#1C4633"
-                          strokeWidth="2"
-                          className="opacity-60"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
-                          />
-                        </svg>
-                      </div>
-                    </div>
-
-                    {/* Group Info */}
-                    <div className="p-4">
-                      <h3 className="text-lg font-bold text-gray-900 mb-2 line-clamp-1">{group.name}</h3>
-                      {group.description && (
-                        <p className="text-gray-600 text-sm mb-3 line-clamp-2">
-                          {group.description}
-                        </p>
-                      )}
-                      
-                      {/* Tags */}
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {group.activityTypeName && (
-                          <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-medium">
-                            {group.activityTypeName}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Details */}
-                      <div className="flex items-center justify-between text-sm text-gray-500">
-                        <span className="flex items-center gap-1">
+                {groups.map((group) => {
+                  const isMember = userGroups.some(ug => ug.groupID === group.groupID);
+                  return (
+                    <div
+                      key={group.groupID}
+                      className="bg-white rounded-xl shadow-md border border-[#1C4633]/20 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer group"
+                      onClick={() => handleViewGroup(group.groupID)}
+                    >
+                      {/* Group Image/Icon Placeholder */}
+                      <div className="relative w-full h-48 bg-gradient-to-br from-[#1C4633]/10 to-[#DA922B]/10 overflow-hidden">
+                        <div className="w-full h-full flex items-center justify-center">
                           <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
+                            width="80"
+                            height="80"
                             viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="#1C4633"
+                            strokeWidth="1.5"
+                            className="opacity-40 group-hover:opacity-60 transition-opacity"
                           >
                             <path
                               strokeLinecap="round"
                               strokeLinejoin="round"
-                              strokeWidth={2}
                               d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
                             />
                           </svg>
-                          {group.memberCount} members
-                        </span>
+                        </div>
+                        {isMember && (
+                          <div className="absolute top-3 right-3 bg-[#1C4633] text-white px-3 py-1 rounded-full text-xs font-semibold shadow-md">
+                            Member
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Group Info */}
+                      <div className="p-5">
+                        <h3 className="text-xl font-bold text-[#1C4633] mb-2 line-clamp-1 group-hover:text-[#DA922B] transition-colors">{group.name}</h3>
+                        {group.description && (
+                          <p className="text-gray-600 text-sm mb-4 line-clamp-2 min-h-[2.5rem]">
+                            {group.description}
+                          </p>
+                        )}
+                        
+                        {/* Tags */}
+                        <div className="mb-4">
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
+                            group.isPublic 
+                              ? 'bg-green-100 text-green-700' 
+                              : 'bg-gray-100 text-gray-700'
+                          }`}>
+                            {group.isPublic ? 'Public' : 'Private'}
+                          </span>
+                        </div>
+
+                        {/* Details */}
+                        <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+                          <span className="flex items-center gap-2 text-sm text-gray-600">
+                            <svg
+                              className="w-5 h-5 text-[#1C4633]"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+                              />
+                            </svg>
+                            <span className="font-medium">{group.memberCount}</span>
+                            <span className="text-gray-500">members</span>
+                          </span>
+                          <svg className="w-5 h-5 text-gray-400 group-hover:text-[#1C4633] transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -291,11 +302,14 @@ export default function GroupsPage() {
 
       {/* Create Group Modal */}
       {showCreateGroupModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-[#1C4633]/20">
             <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-[#1C4633]">Create Group</h2>
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#1C4633]">Create New Group</h2>
+                  <p className="text-gray-600 text-sm mt-1">Start a community around your interests</p>
+                </div>
                 <button
                   onClick={() => {
                     setShowCreateGroupModal(false);
@@ -305,7 +319,7 @@ export default function GroupsPage() {
                       activityTypeID: 0,
                     });
                   }}
-                  className="text-gray-500 hover:text-gray-700"
+                  className="text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full p-2 transition-colors"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -313,9 +327,9 @@ export default function GroupsPage() {
                 </button>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Group Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -323,58 +337,78 @@ export default function GroupsPage() {
                     value={groupForm.name}
                     onChange={(e) => setGroupForm({ ...groupForm, name: e.target.value })}
                     placeholder="Enter group name"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                    className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
                     Description
                   </label>
                   <textarea
                     value={groupForm.description}
                     onChange={(e) => setGroupForm({ ...groupForm, description: e.target.value })}
-                    placeholder="Enter group description"
+                    placeholder="Describe what your group is about..."
                     rows={4}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
+                    className="w-full px-4 py-3 border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900 resize-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Activity Type <span className="text-red-500">*</span>
+                  <label className="block text-sm font-medium text-gray-700 mb-3">
+                    Group Visibility <span className="text-red-500">*</span>
                   </label>
-                  {activityTypes.length === 0 ? (
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                      <p className="text-yellow-800 text-sm">
-                        Loading activity types... If this persists, please refresh the page.
-                      </p>
-                    </div>
-                  ) : (
-                    <select
-                      value={groupForm.activityTypeID}
-                      onChange={(e) => setGroupForm({ ...groupForm, activityTypeID: parseInt(e.target.value) })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-                      required
-                    >
-                      <option value={0}>Select an activity type...</option>
-                      {activityTypes.map((type) => (
-                        <option key={type.activityTypeID} value={type.activityTypeID}>
-                          {type.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+                  <div className="space-y-3">
+                    <label className="flex items-start p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 border-[#1C4633]/30">
+                      <input
+                        type="radio"
+                        name="visibility"
+                        value="public"
+                        checked={groupForm.isPublic}
+                        onChange={() => setGroupForm({ ...groupForm, isPublic: true })}
+                        className="mt-1 mr-3 text-[#1C4633] focus:ring-[#1C4633]"
+                      />
+                      <div className="flex-1">
+                        <div className="font-medium text-gray-900">Public Group</div>
+                        <div className="text-sm text-gray-500 mt-1">
+                          Anyone can find and join this group. All members can invite others.
+                        </div>
+                      </div>
+                    </label>
+                    <label className="flex items-start p-4 border-2 rounded-lg cursor-pointer transition-all hover:bg-gray-50 border-[#1C4633]/30">
+                      <input
+                        type="radio"
+                        name="visibility"
+                        value="private"
+                        checked={!groupForm.isPublic}
+                        onChange={() => setGroupForm({ ...groupForm, isPublic: false })}
+                        className="mt-1 mr-3 text-[#1C4633] focus:ring-[#1C4633]"
+                      />
+                      <div className="flex-1">
+                        <div className="font-medium text-gray-900">Private Group</div>
+                        <div className="text-sm text-gray-500 mt-1">
+                          Only you and invited members can see this group. Only you can invite new members.
+                        </div>
+                      </div>
+                    </label>
+                  </div>
                 </div>
 
-                <div className="flex gap-4 pt-4">
+                <div className="flex gap-3 pt-4 border-t border-gray-200">
                   <button
                     onClick={handleCreateGroup}
                     disabled={isCreatingGroup}
-                    className="flex-1 px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
+                    className="flex-1 px-6 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg font-medium"
                   >
-                    {isCreatingGroup ? 'Creating...' : 'Create Group'}
+                    {isCreatingGroup ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Creating...
+                      </span>
+                    ) : (
+                      'Create Group'
+                    )}
                   </button>
                   <button
                     onClick={() => {
@@ -385,7 +419,7 @@ export default function GroupsPage() {
                         activityTypeID: 0,
                       });
                     }}
-                    className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
+                    className="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
                   >
                     Cancel
                   </button>

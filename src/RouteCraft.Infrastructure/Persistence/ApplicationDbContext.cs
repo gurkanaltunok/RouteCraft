@@ -136,11 +136,11 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
             .HasForeignKey(c => c.TravelPlanID)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Group -> ActivityType
+        // Group -> Creator (AppUser)
         builder.Entity<Group>()
-            .HasOne(g => g.ActivityType)
-            .WithMany(at => at.Groups)
-            .HasForeignKey(g => g.ActivityTypeID)
+            .HasOne(g => g.Creator)
+            .WithMany()
+            .HasForeignKey(g => g.CreatorId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // GroupComment -> Author (AppUser)
@@ -365,16 +365,15 @@ public class ApplicationDbContext : IdentityDbContext<AppUser, Role, string>, IA
                   .HasForeignKey(ge => ge.GroupID)
                   .OnDelete(DeleteBehavior.Cascade);
             
+            entity.HasOne(ge => ge.TravelPlan)
+                  .WithMany()
+                  .HasForeignKey(ge => ge.TravelPlanID)
+                  .OnDelete(DeleteBehavior.Restrict);
+            
             entity.HasOne(ge => ge.CreatedByUser)
                   .WithMany()
                   .HasForeignKey(ge => ge.CreatedByUserId)
                   .OnDelete(DeleteBehavior.Restrict);
-            
-            // Configure decimal precision for coordinates
-            entity.Property(ge => ge.Latitude)
-                  .HasPrecision(18, 8);
-            entity.Property(ge => ge.Longitude)
-                  .HasPrecision(18, 8);
             
             // Index for faster queries
             entity.HasIndex(e => new { e.GroupID, e.EventDate });

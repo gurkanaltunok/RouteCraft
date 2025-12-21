@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using RouteCraft.Application.DTOs.TravelPlan;
@@ -8,7 +9,6 @@ using RouteCraft.Application.Features.TravelPlan.Queries;
 using RouteCraft.API.Services;
 using RouteCraft.Domain.Entities;
 using System.Security.Claims;
-using Microsoft.Extensions.Hosting;
 
 namespace RouteCraft.API.Controllers;
 
@@ -251,6 +251,46 @@ public class TravelPlansController : ControllerBase
             return StatusCode(500, new { message = "An error occurred." });
         }
     }
+
+    [HttpPost("{id:int}/cover-image")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<UploadImageResponse>> UploadCoverImage(int id, IFormFile file)
+    {
+        try
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new { message = "User ID not found in token." });
+            }
+
+            var imageUrl = await _travelPlanService.UploadCoverImageAsync(id, userId, file);
+            if (imageUrl == null)
+            {
+                return NotFound(new { message = "Travel plan not found or you do not have permission." });
+            }
+
+            return Ok(new UploadImageResponse { ImageUrl = imageUrl });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while uploading cover image.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+}
+
+public class UploadImageResponse
+{
+    public string ImageUrl { get; set; } = string.Empty;
 }
 
 

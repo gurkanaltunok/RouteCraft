@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { notificationsApi, NotificationDto } from '@/lib/api/notifications';
 import { groupsApi } from '@/lib/api/groups';
+import { chatApi } from '@/lib/api/chat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useRouter } from 'next/navigation';
@@ -111,7 +112,8 @@ export default function NotificationBell() {
     try {
       await groupsApi.acceptInvitation(notificationId);
       showToast('Successfully joined the group', 'success');
-      await handleMarkAsRead(notificationId);
+      // Notification is deleted by backend, so reload notifications
+      loadNotifications();
       router.push(`/groups/${groupId}`);
       setIsOpen(false);
     } catch (error: any) {
@@ -120,12 +122,48 @@ export default function NotificationBell() {
     }
   };
 
+  const handleRejectGroupInvitation = async (notificationId: number) => {
+    try {
+      await groupsApi.rejectInvitation(notificationId);
+      showToast('Invitation rejected', 'info');
+      // Notification is deleted by backend, so reload notifications
+      loadNotifications();
+    } catch (error: any) {
+      console.error('Error rejecting group invitation:', error);
+      showToast(error.message || 'Error rejecting invitation', 'error');
+    }
+  };
+
+  const handleMessageNotificationClick = async (notification: NotificationDto) => {
+    if (!notification.relatedEntityId) return;
+    
+    try {
+      const messageId = parseInt(notification.relatedEntityId, 10);
+      if (isNaN(messageId)) return;
+
+      const privateChatId = await chatApi.getPrivateChatIdByMessageId(messageId);
+      if (privateChatId) {
+        // Dispatch custom event to open chat
+        window.dispatchEvent(new CustomEvent('openChat', { 
+          detail: { privateChatId } 
+        }));
+        
+        // Mark notification as read
+        await handleMarkAsRead(notification.notificationID);
+        setIsOpen(false);
+      }
+    } catch (error) {
+      console.error('Error opening chat from notification:', error);
+      showToast('Error opening chat', 'error');
+    }
+  };
+
   const getNotificationLink = (notification: NotificationDto): string => {
     switch (notification.type) {
       case 1: // Follow
         return `/profile/${notification.relatedEntityId}`;
       case 2: // Message
-        return '#'; // Open chat widget
+        return '#'; // Will be handled by onClick
       case 3: // Comment
       case 4: // Rating
       case 5: // Favorite
@@ -216,7 +254,21 @@ export default function NotificationBell() {
                 {notifications.map((notification) => (
                   <div
                     key={notification.notificationID}
-                    className={`block p-4 hover:bg-gray-50 transition-colors ${
+                    onClick={async () => {
+                      if (notification.type === 2) {
+                        // Message notification - open chat
+                        await handleMessageNotificationClick(notification);
+                      } else {
+                        // Other notifications - navigate to link
+                        const link = getNotificationLink(notification);
+                        if (link && link !== '#') {
+                          router.push(link);
+                          setIsOpen(false);
+                        }
+                        await handleMarkAsRead(notification.notificationID);
+                      }
+                    }}
+                    className={`block p-4 hover:bg-gray-50 transition-colors cursor-pointer ${
                       !notification.isRead ? 'bg-blue-50' : ''
                     }`}
                   >
@@ -246,7 +298,7 @@ export default function NotificationBell() {
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                handleMarkAsRead(notification.notificationID);
+                                handleRejectGroupInvitation(notification.notificationID);
                               }}
                               className="px-4 py-1.5 bg-gray-200 text-gray-700 text-sm rounded-lg hover:bg-gray-300 transition-colors font-medium"
                             >
