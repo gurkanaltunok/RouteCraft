@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using NetTopologySuite.Geometries;
 using RouteCraft.Application.Common.Interfaces.Services;
@@ -18,17 +19,20 @@ public class TravelPlanService : ITravelPlanService
     private readonly IMapService _mapService;
     private readonly ILogger<TravelPlanService> _logger;
     private readonly IWebHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
     public TravelPlanService(
         ApplicationDbContext context, 
         IMapService mapService,
         ILogger<TravelPlanService> logger,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        IConfiguration configuration)
     {
         _context = context;
         _mapService = mapService;
         _logger = logger;
         _environment = environment;
+        _configuration = configuration;
     }
 
     public async Task<List<TravelPlanDto>> GetAllAsync()
@@ -174,6 +178,20 @@ public class TravelPlanService : ITravelPlanService
             throw new InvalidOperationException($"Creator with ID '{creatorId}' does not exist.");
         }
 
+        // Generate default cover image if not provided
+        // Note: Frontend sends cover image separately via upload endpoint, so request.CoverImageUrl is usually null/empty
+        string? coverImageUrl = request.CoverImageUrl;
+        if (string.IsNullOrWhiteSpace(coverImageUrl))
+        {
+            _logger.LogInformation("No cover image provided in request, generating default cover image with route path overlay.");
+            coverImageUrl = await GenerateDefaultCoverImageAsync(routePath, request.RoutePath);
+            _logger.LogInformation("Generated default cover image URL: {CoverImageUrl}", coverImageUrl);
+        }
+        else
+        {
+            _logger.LogInformation("Using provided cover image URL from request: {CoverImageUrl}", coverImageUrl);
+        }
+
         var travelPlan = new TravelPlan
         {
             Title = request.Title,
@@ -186,7 +204,7 @@ public class TravelPlanService : ITravelPlanService
             CreatorId = creatorId,
             IsDeleted = false,
             StopsJson = stopsJson,
-            CoverImageUrl = request.CoverImageUrl,
+            CoverImageUrl = coverImageUrl,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -479,6 +497,161 @@ public class TravelPlanService : ITravelPlanService
             CoverImageUrl = tp.CoverImageUrl,
             CreatedAt = tp.CreatedAt
         };
+    }
+
+    /// <summary>
+    /// Generates a default cover image URL using Mapbox Static Image API
+    /// Creates a bird's eye view of the route with the route path overlay
+    /// </summary>
+    private async Task<string?> GenerateDefaultCoverImageAsync(LineString? routePath, List<CoordinateDto>? routePathDto)
+    {
+        try
+        {
+            var mapboxToken = _configuration["Mapbox:AccessToken"];
+            if (string.IsNullOrEmpty(mapboxToken))
+            {
+                _logger.LogWarning("Mapbox AccessToken not found in configuration. Using default placeholder.");
+                return "https://via.placeholder.com/1280x720?text=Plan+Your+Trip";
+            }
+
+            double centerLon = 0;
+            double centerLat = 0;
+            int zoom = 11;
+            bool hasValidCoordinates = false;
+            List<(double lon, double lat)> allCoordinates = new();
+
+            // Try to get coordinates from LineString (routePath)
+            if (routePath != null && routePath.Coordinates.Count() > 0)
+            {
+                var coordinates = routePath.Coordinates.ToList();
+                allCoordinates = coordinates.Select(c => (c.X, c.Y)).ToList();
+                var lons = coordinates.Select(c => c.X).ToList();
+                var lats = coordinates.Select(c => c.Y).ToList();
+
+                if (lons.Count > 0 && lats.Count > 0)
+                {
+                    var minLon = lons.Min();
+                    var maxLon = lons.Max();
+                    var minLat = lats.Min();
+                    var maxLat = lats.Max();
+
+                    centerLon = (minLon + maxLon) / 2.0;
+                    centerLat = (minLat + maxLat) / 2.0;
+
+                    // Calculate zoom level based on bounding box size
+                    var lonDiff = maxLon - minLon;
+                    var latDiff = maxLat - minLat;
+                    var maxDiff = Math.Max(lonDiff, latDiff);
+
+                    // Adjust zoom based on area covered
+                    if (maxDiff > 1.0) zoom = 8;      // Very large area (country level)
+                    else if (maxDiff > 0.5) zoom = 9;  // Large area (state level)
+                    else if (maxDiff > 0.1) zoom = 10; // Medium area (city level)
+                    else if (maxDiff > 0.05) zoom = 11; // Small area (district level)
+                    else if (maxDiff > 0.01) zoom = 12; // Very small area (neighborhood)
+                    else zoom = 13;                     // Tiny area (street level)
+
+                    hasValidCoordinates = true;
+                }
+            }
+            // Fallback to RoutePathDto if LineString is not available
+            else if (routePathDto != null && routePathDto.Count > 0)
+            {
+                allCoordinates = routePathDto.Select(c => (c.Longitude, c.Latitude)).ToList();
+                var lons = routePathDto.Select(c => c.Longitude).ToList();
+                var lats = routePathDto.Select(c => c.Latitude).ToList();
+
+                if (lons.Count > 0 && lats.Count > 0)
+                {
+                    var minLon = lons.Min();
+                    var maxLon = lons.Max();
+                    var minLat = lats.Min();
+                    var maxLat = lats.Max();
+
+                    centerLon = (minLon + maxLon) / 2.0;
+                    centerLat = (minLat + maxLat) / 2.0;
+
+                    // Calculate zoom level
+                    var lonDiff = maxLon - minLon;
+                    var latDiff = maxLat - minLat;
+                    var maxDiff = Math.Max(lonDiff, latDiff);
+
+                    if (maxDiff > 1.0) zoom = 8;
+                    else if (maxDiff > 0.5) zoom = 9;
+                    else if (maxDiff > 0.1) zoom = 10;
+                    else if (maxDiff > 0.05) zoom = 11;
+                    else if (maxDiff > 0.01) zoom = 12;
+                    else zoom = 13;
+
+                    hasValidCoordinates = true;
+                }
+            }
+
+            if (!hasValidCoordinates || allCoordinates.Count == 0)
+            {
+                _logger.LogInformation("No valid coordinates found for cover image generation. Using default placeholder.");
+                return "https://via.placeholder.com/1280x720?text=Plan+Your+Trip";
+            }
+
+            // Generate Mapbox Static Image URL with route path overlay
+            // Format: https://api.mapbox.com/styles/v1/{style}/static/{overlay}/{lon},{lat},{zoom}/{width}x{height}?access_token={token}
+            var style = "mapbox/outdoors-v12";
+            var width = 1280;
+            var height = 720;
+
+            // Build path overlay for route line
+            // Path format: path-{strokeWidth}+{strokeColor}({lon1},{lat1};{lon2},{lat2};...)
+            // Limit coordinates to avoid URL length issues (max ~2000 chars for URL)
+            var pathCoordinates = allCoordinates;
+            if (pathCoordinates.Count > 100)
+            {
+                // Sample coordinates if too many (keep first, last, and evenly spaced middle points)
+                var sampled = new List<(double lon, double lat)>();
+                sampled.Add(pathCoordinates[0]); // First point
+                
+                var step = pathCoordinates.Count / 50; // Sample ~50 points
+                for (int i = step; i < pathCoordinates.Count - step; i += step)
+                {
+                    sampled.Add(pathCoordinates[i]);
+                }
+                
+                sampled.Add(pathCoordinates[pathCoordinates.Count - 1]); // Last point
+                pathCoordinates = sampled;
+            }
+
+            var pathString = string.Join(";", pathCoordinates.Select(c => $"{c.lon},{c.lat}"));
+            // Route color: #1C4633 (dark green) with 4px width, remove # from color
+            // Mapbox path format: path-{width}+{color}({coordinates})
+            var pathOverlay = $"path-4+1C4633({pathString})";
+
+            // Add start and end markers
+            var startCoord = allCoordinates[0];
+            var endCoord = allCoordinates[allCoordinates.Count - 1];
+            // Mapbox pin format: pin-s-{label}+{color}({lon},{lat})
+            var startMarker = $"pin-s-start+10B981({startCoord.lon},{startCoord.lat})"; // Green start marker
+            var endMarker = $"pin-s-end+EF4444({endCoord.lon},{endCoord.lat})"; // Red end marker
+
+            // Combine overlays: path, start marker, end marker
+            // Mapbox format: overlay1,overlay2,overlay3/{lon},{lat},{zoom}
+            // Note: Only parentheses need URL encoding in Mapbox Static API
+            var overlays = $"{pathOverlay},{startMarker},{endMarker}";
+            // Encode only parentheses, keep commas and semicolons as they are separators
+            var encodedOverlays = overlays.Replace("(", "%28").Replace(")", "%29");
+
+            // Build the URL - overlays go before the center coordinates
+            // Format: https://api.mapbox.com/styles/v1/{style}/static/{overlays}/{lon},{lat},{zoom}/{width}x{height}?access_token={token}
+            var imageUrl = $"https://api.mapbox.com/styles/v1/{style}/static/{encodedOverlays}/{centerLon},{centerLat},{zoom}/{width}x{height}?access_token={mapboxToken}";
+
+            _logger.LogInformation("Generated default cover image URL with route path overlay: Center=({Lon},{Lat}), Zoom={Zoom}, Points={Points}, URL={Url}", 
+                centerLon, centerLat, zoom, pathCoordinates.Count, imageUrl);
+
+            return imageUrl;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating default cover image URL. Using fallback placeholder.");
+            return "https://via.placeholder.com/1280x720?text=Plan+Your+Trip";
+        }
     }
 }
 

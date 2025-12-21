@@ -43,6 +43,10 @@ function RouteDetailPageContent() {
   const [isMounted, setIsMounted] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUploadingCoverImage, setIsUploadingCoverImage] = useState(false);
+  const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
+  const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const mapRef = useRef<any>(null);
 
   const routeId = parseInt(params.id as string);
@@ -70,6 +74,58 @@ function RouteDetailPageContent() {
       setDeleteModalOpen(false);
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleCoverImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.type)) {
+        showToast('Invalid file type. Please select a JPG, PNG, GIF, or WEBP image.', 'error');
+        return;
+      }
+
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('File size exceeds 5MB limit.', 'error');
+        return;
+      }
+
+      setCoverImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setCoverImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleCoverImageUpload = async () => {
+    if (!coverImageFile || !travelPlan || isUploadingCoverImage) return;
+
+    try {
+      setIsUploadingCoverImage(true);
+      const result = await travelPlansApi.uploadCoverImage(travelPlan.travelPlanID, coverImageFile);
+      
+      // Update travel plan with new cover image URL
+      setTravelPlan({
+        ...travelPlan,
+        coverImageUrl: result.imageUrl,
+      });
+
+      showToast('Cover image uploaded successfully', 'success');
+      setCoverImageFile(null);
+      setCoverImagePreview(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } catch (error: any) {
+      console.error('Error uploading cover image:', error);
+      showToast(error.message || 'Failed to upload cover image', 'error');
+    } finally {
+      setIsUploadingCoverImage(false);
     }
   };
 
@@ -286,47 +342,170 @@ function RouteDetailPageContent() {
           </div>
 
           {/* Content Section */}
-          <div className="flex-1 overflow-y-auto bg-white">
-            <div className="max-w-7xl mx-auto px-4 py-6">
-              {/* Route Info */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="bg-[#F4F4F2] rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">Type</div>
-                  <div className="text-lg font-semibold text-[#1C4633]">
-                    {routeTypeLabels[travelPlan.type] || 'Unknown'}
+          <div className="bg-white">
+            <div className="max-w-7xl mx-auto px-4 pt-6 pb-0">
+              {/* Route Info and Cover Image - Side by Side */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-0">
+                {/* Route Info Cards - Takes 2 columns on large screens */}
+                <div className="lg:col-span-2">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="bg-[#F4F4F2] rounded-lg p-3">
+                      <div className="text-xs text-gray-500 mb-1">Type</div>
+                      <div className="text-lg font-semibold text-[#1C4633]">
+                        {routeTypeLabels[travelPlan.type] || 'Unknown'}
+                      </div>
+                    </div>
+                    <div className="bg-[#F4F4F2] rounded-lg p-3">
+                      <div className="text-xs text-gray-500 mb-1">Difficulty</div>
+                      <div>
+                        <span
+                          className="px-3 py-1 rounded text-sm font-semibold text-white"
+                          style={{ backgroundColor: difficultyColors[travelPlan.difficulty] || '#6B7280' }}
+                        >
+                          {difficultyLabels[travelPlan.difficulty] || 'Unknown'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="bg-[#F4F4F2] rounded-lg p-3">
+                      <div className="text-xs text-gray-500 mb-1">Distance</div>
+                      <div className="text-lg font-semibold text-[#1C4633]">
+                        {travelPlan.totalDistanceInMeters
+                          ? `${(travelPlan.totalDistanceInMeters / 1000).toFixed(2)} km`
+                          : 'N/A'}
+                      </div>
+                    </div>
+                    <div className="bg-[#F4F4F2] rounded-lg p-3">
+                      <div className="text-xs text-gray-500 mb-1">Created by</div>
+                      <div className="text-lg font-semibold text-[#1C4633]">
+                        {travelPlan.creatorName}
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="bg-[#F4F4F2] rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">Difficulty</div>
-                  <div>
-                    <span
-                      className="px-3 py-1 rounded text-sm font-semibold text-white"
-                      style={{ backgroundColor: difficultyColors[travelPlan.difficulty] || '#6B7280' }}
+
+                {/* Cover Image Section - Takes 1 column on large screens, smaller size */}
+                <div className="relative w-full h-48 lg:h-48 bg-[#F4F4F2] rounded-lg overflow-hidden">
+                {travelPlan.coverImageUrl ? (
+                  <img
+                    src={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${travelPlan.coverImageUrl}`}
+                    alt={travelPlan.title}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      // Fallback if image fails to load
+                      const target = e.target as HTMLImageElement;
+                      target.style.display = 'none';
+                    }}
+                  />
+                ) : coverImagePreview ? (
+                  <img
+                    src={coverImagePreview}
+                    alt="Cover preview"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C4633] to-[#2d5a3d]">
+                    <div className="text-center text-white">
+                      <svg
+                        className="w-16 h-16 mx-auto mb-4 opacity-50"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+                        />
+                      </svg>
+                      <p className="text-lg font-semibold">No cover image</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Upload Button - Only show if user is the owner */}
+                {isOwner && (
+                  <div className="absolute bottom-4 right-4 flex gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
+                      onChange={handleCoverImageChange}
+                      className="hidden"
+                    />
+                    {coverImagePreview && (
+                      <button
+                        onClick={handleCoverImageUpload}
+                        disabled={isUploadingCoverImage}
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                      >
+                        {isUploadingCoverImage ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M5 13l4 4L19 7"
+                              />
+                            </svg>
+                            <span>Save</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-4 py-2 bg-white text-[#1C4633] rounded-lg hover:bg-gray-100 transition-colors shadow-lg flex items-center gap-2"
                     >
-                      {difficultyLabels[travelPlan.difficulty] || 'Unknown'}
-                    </span>
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                        />
+                      </svg>
+                      <span>{coverImagePreview ? 'Change' : 'Upload Cover'}</span>
+                    </button>
+                    {coverImagePreview && (
+                      <button
+                        onClick={() => {
+                          setCoverImagePreview(null);
+                          setCoverImageFile(null);
+                          if (fileInputRef.current) {
+                            fileInputRef.current.value = '';
+                          }
+                        }}
+                        className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
-                </div>
-                <div className="bg-[#F4F4F2] rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">Distance</div>
-                  <div className="text-lg font-semibold text-[#1C4633]">
-                    {travelPlan.totalDistanceInMeters
-                      ? `${(travelPlan.totalDistanceInMeters / 1000).toFixed(2)} km`
-                      : 'N/A'}
-                  </div>
-                </div>
-                <div className="bg-[#F4F4F2] rounded-lg p-3">
-                  <div className="text-xs text-gray-500 mb-1">Created by</div>
-                  <div className="text-lg font-semibold text-[#1C4633]">
-                    {travelPlan.creatorName}
-                  </div>
+                )}
                 </div>
               </div>
             </div>
           </div>
 
           {/* Map and Details Section */}
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 overflow-hidden mt-0">
             {/* Map Area */}
             <div className="flex-1 relative">
               <Map
@@ -473,12 +652,14 @@ function RouteDetailPageContent() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
 
-              {/* Comments Section */}
-              <div className="p-4 flex-1">
-                <h3 className="text-lg font-bold text-[#1C4633] mb-3">Comments</h3>
-                <CommentBox travelPlanId={travelPlan.travelPlanID} />
-              </div>
+          {/* Comments Section - Below Map, Full Width */}
+          <div className="bg-white border-t border-[#1C4633]/20">
+            <div className="max-w-7xl mx-auto px-4 py-6">
+              <h3 className="text-2xl font-bold text-[#1C4633] mb-4">Comments</h3>
+              <CommentBox travelPlanId={travelPlan.travelPlanID} />
             </div>
           </div>
         </main>

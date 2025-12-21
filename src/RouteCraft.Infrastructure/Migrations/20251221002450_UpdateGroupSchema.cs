@@ -38,12 +38,29 @@ namespace RouteCraft.Infrastructure.Migrations
                 name: "MaxParticipants",
                 table: "GroupEvents");
 
+            // Add CreatorId column as nullable first
             migrationBuilder.AddColumn<string>(
                 name: "CreatorId",
                 table: "Groups",
                 type: "nvarchar(450)",
+                nullable: true);
+
+            // Update existing Groups with a valid CreatorId (use first admin user or first user)
+            migrationBuilder.Sql(@"
+                UPDATE Groups 
+                SET CreatorId = (SELECT TOP 1 Id FROM Users WHERE IsActive = 1 ORDER BY Id)
+                WHERE CreatorId IS NULL;
+            ");
+
+            // Now make CreatorId NOT NULL
+            migrationBuilder.AlterColumn<string>(
+                name: "CreatorId",
+                table: "Groups",
+                type: "nvarchar(450)",
                 nullable: false,
-                defaultValue: "");
+                oldClrType: typeof(string),
+                oldType: "nvarchar(450)",
+                oldNullable: true);
 
             migrationBuilder.AddColumn<bool>(
                 name: "IsPublic",
