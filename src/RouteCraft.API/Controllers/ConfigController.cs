@@ -99,5 +99,95 @@ public class ConfigController : ControllerBase
             return StatusCode(500, new { message = "An error occurred while searching places", error = ex.Message });
         }
     }
+
+    /// <summary>
+    /// Get place details using Google Places API (proxy endpoint to avoid CORS)
+    /// </summary>
+    [HttpGet("place-details")]
+    [AllowAnonymous]
+    public async Task<ActionResult<object>> GetPlaceDetails([FromQuery] string placeId)
+    {
+        try
+        {
+            var apiKey = _configuration["GooglePlaces:ApiKey"];
+            if (string.IsNullOrEmpty(apiKey))
+            {
+                _logger.LogWarning("Google Places API Key not found in configuration");
+                return BadRequest(new { message = "Google Places API Key not configured" });
+            }
+
+            if (string.IsNullOrWhiteSpace(placeId))
+            {
+                return BadRequest(new { message = "placeId parameter is required" });
+            }
+
+            // Google Places API Place Details
+            var fields = "name,formatted_address,formatted_phone_number,opening_hours,rating,user_ratings_total,photos,reviews,website,url,types,price_level,geometry";
+            var url = $"https://maps.googleapis.com/maps/api/place/details/json?place_id={Uri.EscapeDataString(placeId)}&fields={fields}&key={apiKey}";
+
+            _logger.LogInformation("Fetching place details from Google Places API for placeId: {PlaceId}", placeId);
+
+            var response = await _httpClient.GetAsync(url);
+            var content = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Google Places API returned error: {StatusCode}, {Content}", response.StatusCode, content);
+                return StatusCode((int)response.StatusCode, new { message = "Error calling Google Places API", details = content });
+            }
+
+            // Return the JSON response directly as JSON
+            return Content(content, "application/json");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching place details");
+            return StatusCode(500, new { message = "An error occurred while fetching place details", error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Get place photo from Google Places API (proxy endpoint to avoid CORS and hide API key)
+    /// </summary>
+    [HttpGet("place-photo")]
+    [AllowAnonymous]
+    public async Task<ActionResult> GetPlacePhoto([FromQuery] string photoReference, [FromQuery] int maxWidth = 400)
+    {
+        try
+        {
+            var apiKey = _configuration["GooglePlaces:ApiKey"];
+            if (string.IsNullOrEmpty(apiKey))
+            {
+                _logger.LogWarning("Google Places API Key not found in configuration");
+                return BadRequest(new { message = "Google Places API Key not configured" });
+            }
+
+            if (string.IsNullOrWhiteSpace(photoReference))
+            {
+                return BadRequest(new { message = "photoReference parameter is required" });
+            }
+
+            // Google Places API Photo
+            var url = $"https://maps.googleapis.com/maps/api/place/photo?maxwidth={maxWidth}&photoreference={Uri.EscapeDataString(photoReference)}&key={apiKey}";
+
+            var response = await _httpClient.GetAsync(url);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Google Places Photo API returned error: {StatusCode}", response.StatusCode);
+                return StatusCode((int)response.StatusCode, new { message = "Error fetching photo from Google Places API" });
+            }
+
+            var imageBytes = await response.Content.ReadAsByteArrayAsync();
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+
+            return File(imageBytes, contentType);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching place photo");
+            return StatusCode(500, new { message = "An error occurred while fetching place photo", error = ex.Message });
+        }
+    }
 }
 

@@ -34,6 +34,7 @@ interface Stop {
   latitude: number;
   longitude: number;
   category?: string;
+  placeId?: string;
 }
 
 interface RouteInfo {
@@ -489,6 +490,7 @@ function CreateRoutePageContent() {
       latitude: coordinates[1],
       longitude: coordinates[0],
       category: category,
+      placeId: feature.place_id || feature.googlePlace?.placeId || undefined,
     };
 
     setStops((prev) => [...prev, newStop]);
@@ -616,6 +618,7 @@ function CreateRoutePageContent() {
         latitude: stop.latitude,
         longitude: stop.longitude,
         category: stop.category || null,
+        placeId: stop.placeId || null,
       }));
 
       const request: CreateTravelPlanRequest = {

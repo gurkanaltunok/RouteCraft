@@ -12,6 +12,7 @@ export interface StopDto {
   latitude: number;
   longitude: number;
   category?: string | null;
+  placeId?: string | null;
 }
 
 export interface TravelPlanDto {
