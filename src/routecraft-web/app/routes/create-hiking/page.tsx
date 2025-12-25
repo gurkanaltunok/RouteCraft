@@ -6,6 +6,7 @@ import { Map, Marker, Source, Layer } from 'react-map-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
+import WeatherWidget from '@/app/components/WeatherWidget';
 import { useAuth } from '@/contexts/AuthContext';
 import { travelPlansApi, CoordinateDto, CreateTravelPlanRequest } from '@/lib/api/travelPlans';
 
@@ -520,6 +521,12 @@ function CreateHikingRoutePageContent() {
           <div className="flex flex-1 overflow-hidden">
             {/* Map Area */}
             <div className="flex-1 relative">
+              {/* Weather Widget */}
+              <WeatherWidget 
+                latitude={viewState.latitude} 
+                longitude={viewState.longitude} 
+                className="absolute top-4 left-4 z-10"
+              />
               <Map
                 ref={mapRef}
                 {...viewState}

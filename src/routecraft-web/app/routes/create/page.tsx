@@ -23,6 +23,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
+import WeatherWidget from '@/app/components/WeatherWidget';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { travelPlansApi, CoordinateDto, StopDto, CreateTravelPlanRequest } from '@/lib/api/travelPlans';
@@ -842,6 +843,12 @@ function CreateRoutePageContent() {
           <div className="flex flex-1 overflow-hidden">
             {/* Map Area */}
             <div className="flex-1 relative">
+              {/* Weather Widget */}
+              <WeatherWidget 
+                latitude={viewState.latitude} 
+                longitude={viewState.longitude} 
+                className="absolute top-4 left-4 z-10"
+              />
               <Map
                 ref={mapRef}
                 {...viewState}
@@ -947,7 +954,7 @@ function CreateRoutePageContent() {
               </div>
 
               {/* Search Box */}
-              <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 w-full max-w-2xl px-4">
+              <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10 w-full max-w-xl px-4">
                 <div className="relative">
                   <div className="absolute left-4 top-1/2 transform -translate-y-1/2 z-10 pointer-events-none">
                     <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
