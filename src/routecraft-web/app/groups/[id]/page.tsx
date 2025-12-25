@@ -11,6 +11,7 @@ import { followApi, UserProfileSummaryDto } from '@/lib/api/follow';
 import { groupEventsApi, GroupEventDto, CreateGroupEventDto } from '@/lib/api/groupEvents';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 import DeleteConfirmationModal from '@/app/components/DeleteConfirmationModal';
+import { formatLocalDateTime } from '@/lib/utils/dateUtils';
 
 const routeTypeLabels: Record<number, string> = {
   1: 'Trip',
@@ -27,6 +28,12 @@ const difficultyColors: Record<number, string> = {
   1: 'bg-green-100 text-green-700',
   2: 'bg-yellow-100 text-yellow-700',
   3: 'bg-red-100 text-red-700',
+};
+
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
 };
 
 export default function GroupDetailPage() {
@@ -355,15 +362,7 @@ export default function GroupDetailPage() {
   };
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Europe/Istanbul', // GMT+2
-    });
+    return formatLocalDateTime(dateString);
   };
 
   const isMember = members.some(m => m.userID === user?.userId);
@@ -507,8 +506,16 @@ export default function GroupDetailPage() {
 
             {/* Events Section */}
             <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-6 mb-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-[#1C4633]">Events ({events.length})</h2>
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-[#1C4633] flex items-center gap-3">
+                  <div className="p-2 bg-[#1C4633]/10 rounded-lg">
+                    <svg className="w-6 h-6 text-[#1C4633]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  Events
+                  <span className="text-sm font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{events.length}</span>
+                </h2>
                 {isAdmin && (
                   <button
                     onClick={() => setShowCreateEventModal(true)}
@@ -523,120 +530,179 @@ export default function GroupDetailPage() {
               </div>
               
               {events.length === 0 ? (
-                <p className="text-gray-600">No events scheduled yet.</p>
+                <div className="text-center py-12">
+                  <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
+                    <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <p className="text-gray-500 font-medium">No events scheduled yet</p>
+                  <p className="text-gray-400 text-sm mt-1">Create an event to plan activities with group members</p>
+                </div>
               ) : (
-                <div className="space-y-4">
-                  {events.map((event) => (
-                    <div
-                      key={event.groupEventID}
-                      className="bg-white border-2 border-[#1C4633]/10 rounded-xl p-5 hover:border-[#1C4633]/30 hover:shadow-lg transition-all"
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <div className="flex-1">
-                          <h3 className="text-xl font-semibold text-[#1C4633] mb-1">{event.title}</h3>
-                          {event.description && (
-                            <p className="text-gray-600 mb-2">{event.description}</p>
-                          )}
-                          <div className="space-y-2 text-sm text-gray-600">
-                            <div className="flex items-center gap-2">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                              </svg>
-                              <span>{formatDate(event.eventDate)}</span>
-                              {event.endDate && (
-                                <span> - {formatDate(event.endDate)}</span>
-                              )}
-                            </div>
-                            {event.travelPlanTitle && (
-                              <div className="bg-gradient-to-br from-[#1C4633]/5 to-[#DA922B]/5 rounded-xl p-4 border-2 border-[#1C4633]/20 hover:border-[#1C4633]/30 transition-all">
-                                <div className="flex items-start justify-between gap-4">
-                                  <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-2">
-                                      <div className="p-2 bg-[#1C4633]/10 rounded-lg">
-                                        <svg className="w-5 h-5 text-[#1C4633]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                                        </svg>
-                                      </div>
-                                      <h4 className="font-bold text-lg text-[#1C4633] truncate">{event.travelPlanTitle}</h4>
-                                    </div>
-                                    {event.travelPlanDescription && (
-                                      <p className="text-sm text-gray-700 mb-3 leading-relaxed line-clamp-3">{event.travelPlanDescription}</p>
-                                    )}
-                                  </div>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      router.push(`/routes/${event.travelPlanID}`);
-                                    }}
-                                    className="px-4 py-2 bg-[#1C4633] text-white text-sm font-semibold rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg whitespace-nowrap flex items-center gap-2"
-                                  >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                    View Route
-                                  </button>
-                                </div>
+                <div className="grid gap-4">
+                  {events.map((event) => {
+                    const eventDate = new Date(event.eventDate);
+                    const isPast = eventDate < new Date();
+                    
+                    return (
+                      <div
+                        key={event.groupEventID}
+                        className={`group relative flex gap-4 p-4 rounded-xl transition-all hover:shadow-md ${
+                          isPast ? 'bg-gray-50 opacity-75' : 'bg-gradient-to-r from-[#1C4633]/5 to-transparent hover:from-[#1C4633]/10'
+                        }`}
+                      >
+                        {/* Left Side: Route Card like TravelPlanCard */}
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/routes/${event.travelPlanID}`);
+                          }}
+                          className="w-40 h-48 flex-shrink-0 bg-white border border-gray-200 rounded-xl cursor-pointer hover:shadow-lg transition-all overflow-hidden relative group/route"
+                        >
+                          {/* Cover Image */}
+                          <div className="relative w-full h-28 bg-gradient-to-br from-[#F8F9FA] via-[#F4F4F2] to-[#E9ECEF] overflow-hidden">
+                            {event.travelPlanCoverImageUrl ? (
+                              <>
+                                <img 
+                                  src={getImageUrl(event.travelPlanCoverImageUrl) || ''} 
+                                  alt={event.travelPlanTitle || 'Route'}
+                                  className="w-full h-full object-cover group-hover/route:scale-110 transition-transform duration-300"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                              </>
+                            ) : (
+                              <div className="absolute inset-0 flex items-center justify-center">
+                                <svg 
+                                  className="w-12 h-12 text-[#1C4633]/50 group-hover/route:scale-110 transition-transform" 
+                                  fill="currentColor" 
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                                </svg>
                               </div>
                             )}
-                            <div className="flex items-center gap-2">
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                          </div>
+                          
+                          {/* Route Info */}
+                          <div className="p-2.5">
+                            <h4 className="text-sm font-semibold text-[#1C4633] line-clamp-2 leading-tight group-hover/route:text-[#DA922B] transition-colors">
+                              {event.travelPlanTitle || 'Route'}
+                            </h4>
+                            <div className="flex items-center gap-1.5 mt-1.5">
+                              <svg className="w-3.5 h-3.5 text-[#DA922B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                               </svg>
-                              <span>{event.currentParticipants} participants</span>
-                            </div>
-                            <div className="text-xs text-gray-500">
-                              Created by {event.createdByUserName}
+                              <span className="text-xs text-[#DA922B] font-medium">View Route</span>
                             </div>
                           </div>
                         </div>
-                        <div className="ml-4 flex items-center gap-2">
-                          {event.createdByUserId === user?.userId && (
-                            <>
-                              <button
-                                onClick={() => handleEditEvent(event)}
-                                className="px-4 py-2 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg text-sm font-medium flex items-center gap-1.5"
-                              >
+
+                        {/* Right Side: Event Content */}
+                        <div className="flex-1 min-w-0 flex flex-col">
+                          {/* Top Row: Date Badge + Info */}
+                          <div className="flex items-center gap-4 mb-2 flex-wrap">
+                            {/* Date Badge - Horizontal */}
+                            <div className={`px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-sm ${
+                              isPast ? 'bg-gray-200 text-gray-500' : 'bg-[#1C4633] text-white'
+                            }`}>
+                              <span className="text-sm font-bold">
+                                {eventDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                              </span>
+                              <span className="text-xs opacity-75">
+                                {eventDate.toLocaleDateString('en-US', { weekday: 'short' })}
+                              </span>
+                            </div>
+                            
+                            {/* Time, Participants, Creator - Horizontal */}
+                            <div className="flex items-center gap-4 text-sm text-gray-600">
+                              <span className="flex items-center gap-1.5">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => {
-                                  setDeletingEventId(event.groupEventID);
-                                  setShowDeleteEventConfirmModal(true);
-                                }}
-                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg text-sm font-medium flex items-center gap-1.5"
-                              >
+                                {eventDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              <span className="flex items-center gap-1.5">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                                 </svg>
-                                Delete
-                              </button>
-                            </>
-                          )}
-                          {isMember && (
-                            event.isUserParticipating ? (
-                              <button
-                                onClick={() => handleLeaveEvent(event.groupEventID)}
-                                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg text-sm font-medium"
-                              >
-                                Leave
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => handleJoinEvent(event.groupEventID)}
-                                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg text-sm font-medium"
-                              >
-                                Join
-                              </button>
-                            )
-                          )}
+                                {event.currentParticipants} participants
+                              </span>
+                              <span className="text-gray-500">by {event.createdByUserName}</span>
+                            </div>
+
+                            {/* Action Buttons - Right aligned */}
+                            <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+                              {event.createdByUserId === user?.userId && (
+                                <>
+                                  <button
+                                    onClick={() => handleEditEvent(event)}
+                                    className="p-2 text-gray-400 hover:text-[#DA922B] hover:bg-[#DA922B]/10 rounded-lg transition-colors"
+                                    title="Edit event"
+                                  >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setDeletingEventId(event.groupEventID);
+                                      setShowDeleteEventConfirmModal(true);
+                                    }}
+                                    className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                    title="Delete event"
+                                  >
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                  </button>
+                                </>
+                              )}
+                              {isMember && !isPast && (
+                                event.isUserParticipating ? (
+                                  <button
+                                    onClick={() => handleLeaveEvent(event.groupEventID)}
+                                    className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors"
+                                  >
+                                    Leave
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleJoinEvent(event.groupEventID)}
+                                    className="px-4 py-2 text-sm font-medium text-white bg-[#1C4633] hover:bg-[#1C4633]/90 rounded-lg transition-colors shadow-sm"
+                                  >
+                                    Join
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          </div>
+                          
+                          {/* Title and Description */}
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <h3 className="font-bold text-lg text-[#1C4633]">{event.title}</h3>
+                              {isPast && (
+                                <span className="px-2 py-0.5 text-xs font-medium bg-gray-200 text-gray-600 rounded-full">Past</span>
+                              )}
+                              {event.isUserParticipating && !isPast && (
+                                <span className="px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700 rounded-full flex items-center gap-1">
+                                  <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                  </svg>
+                                  Joined
+                                </span>
+                              )}
+                            </div>
+                            
+                            {event.description && (
+                              <p className="text-gray-600 text-sm line-clamp-2">{event.description}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -662,10 +728,16 @@ export default function GroupDetailPage() {
                         onClick={() => router.push(`/profile/${member.userID}`)}
                       >
                         {/* Avatar */}
-                        <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
-                          <span className="text-[#1C4633] text-lg font-bold">
-                            {member.userName?.[0]?.toUpperCase() || 'U'}
-                          </span>
+                        <div className={`w-12 h-12 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-white shadow-sm ${
+                          getImageUrl(member.profileImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                        }`}>
+                          {getImageUrl(member.profileImageUrl) ? (
+                            <img src={getImageUrl(member.profileImageUrl)!} alt={member.userName || 'User'} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-white text-lg font-bold">
+                              {member.userName?.[0]?.toUpperCase() || 'U'}
+                            </span>
+                          )}
                         </div>
 
                         {/* User Info */}
@@ -683,9 +755,6 @@ export default function GroupDetailPage() {
                               </span>
                             )}
                           </div>
-                          {member.userEmail && (
-                            <p className="text-sm text-gray-600 truncate">{member.userEmail}</p>
-                          )}
                         </div>
 
                         {/* Remove Button - Only for admin, not for current user or group creator */}
@@ -794,8 +863,16 @@ export default function GroupDetailPage() {
                                 className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors border border-gray-200"
                               >
                                 <div className="flex items-center gap-4 flex-1">
-                                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center text-white font-bold text-lg shadow-md">
-                                    {user.userName?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}
+                                  <div className={`w-12 h-12 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-sm ${
+                                    getImageUrl(user.profileImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                                  }`}>
+                                    {getImageUrl(user.profileImageUrl) ? (
+                                      <img src={getImageUrl(user.profileImageUrl)!} alt={user.userName || 'User'} className="w-full h-full object-cover" />
+                                    ) : (
+                                      <span className="text-white font-bold text-lg">
+                                        {user.userName?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="flex-1 min-w-0">
                                     <p className="font-medium text-gray-900 truncate">{user.userName || 'Unknown User'}</p>

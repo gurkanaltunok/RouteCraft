@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.Chat;
@@ -16,10 +17,25 @@ public class GetUserPrivateChatsQueryHandler : IRequestHandler<GetUserPrivateCha
 
     public async Task<List<PrivateChatDto>> Handle(GetUserPrivateChatsQuery request, CancellationToken cancellationToken)
     {
+        // Get admin user IDs to exclude chats with admin users
+        var adminUserIds = new List<string>();
+        var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin", cancellationToken);
+        
+        if (adminRole != null)
+        {
+            adminUserIds = await _context.Set<IdentityUserRole<string>>()
+                .Where(ur => ur.RoleId == adminRole.Id)
+                .Select(ur => ur.UserId)
+                .ToListAsync(cancellationToken);
+        }
+
         var privateChats = await _context.PrivateChats
             .Include(pc => pc.User1)
             .Include(pc => pc.User2)
-            .Where(pc => (pc.User1Id == request.UserId || pc.User2Id == request.UserId) && !pc.IsDeleted)
+            .Where(pc => (pc.User1Id == request.UserId || pc.User2Id == request.UserId) && 
+                        !pc.IsDeleted &&
+                        !adminUserIds.Contains(pc.User1Id) &&
+                        !adminUserIds.Contains(pc.User2Id))
             .Select(pc => new PrivateChatDto
             {
                 PrivateChatID = pc.PrivateChatID,

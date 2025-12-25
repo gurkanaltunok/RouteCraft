@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.Chat;
@@ -38,6 +39,21 @@ public class GetOrCreatePrivateChatQueryHandler : IRequestHandler<GetOrCreatePri
             if (user1 == null || user2 == null)
             {
                 throw new ArgumentException("User not found.");
+            }
+
+            // Check if either user is an admin - prevent creating chat with admin
+            var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin", cancellationToken);
+            if (adminRole != null)
+            {
+                var isUser1Admin = await _context.Set<IdentityUserRole<string>>()
+                    .AnyAsync(ur => ur.UserId == userId1 && ur.RoleId == adminRole.Id, cancellationToken);
+                var isUser2Admin = await _context.Set<IdentityUserRole<string>>()
+                    .AnyAsync(ur => ur.UserId == userId2 && ur.RoleId == adminRole.Id, cancellationToken);
+                
+                if (isUser1Admin || isUser2Admin)
+                {
+                    throw new UnauthorizedAccessException("Cannot create chat with admin users.");
+                }
             }
 
             // Check if users are following each other (both directions required)

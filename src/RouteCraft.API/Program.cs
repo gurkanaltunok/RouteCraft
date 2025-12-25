@@ -84,9 +84,33 @@ builder.Services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOpt
 // CORS Configuration
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = new List<string>
+    {
+        "http://localhost:3000",
+        "http://localhost:3001"
+    };
+    
+    // Azure deployment için environment variable'dan al
+    var frontendUrl = builder.Configuration["FrontendUrl"];
+    if (!string.IsNullOrEmpty(frontendUrl))
+    {
+        allowedOrigins.Add(frontendUrl);
+    }
+    
+    // Production'da Azure Static Web Apps URL'i ekle (opsiyonel)
+    if (builder.Environment.IsProduction())
+    {
+        // Bu değer Azure App Service Configuration'dan da gelebilir
+        var azureFrontendUrl = builder.Configuration["AzureFrontendUrl"];
+        if (!string.IsNullOrEmpty(azureFrontendUrl))
+        {
+            allowedOrigins.Add(azureFrontendUrl);
+        }
+    }
+    
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:3000", "http://localhost:3001")
+        policy.WithOrigins(allowedOrigins.ToArray())
               .AllowAnyHeader() // This includes Authorization header
               .AllowAnyMethod()
               .AllowCredentials()

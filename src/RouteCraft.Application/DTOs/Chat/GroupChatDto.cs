@@ -19,6 +19,15 @@ public class GroupChatDto
     [JsonPropertyName("description")]
     public string? Description { get; set; }
     
+    [JsonPropertyName("chatType")]
+    public string ChatType { get; set; } = "Discussion"; // "Discussion" veya "Announcement"
+    
+    [JsonPropertyName("isAdminOnly")]
+    public bool IsAdminOnly { get; set; }
+    
+    [JsonPropertyName("isUserAdmin")]
+    public bool IsUserAdmin { get; set; } // Kullanıcı bu grubun admini mi?
+    
     [JsonPropertyName("createdAt")]
     public DateTime CreatedAt { get; set; }
     

@@ -11,6 +11,7 @@ export interface UserProfile {
 
 export interface UpdateUserProfileRequest {
   userName?: string;
+  email?: string;
   bio?: string;
 }
 

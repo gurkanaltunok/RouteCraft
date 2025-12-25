@@ -9,6 +9,9 @@ public interface IAuthService
     Task<VerifyEmailResponse> VerifyEmailAsync(string email, string verificationCode);
     Task<ResendVerificationCodeResponse> ResendVerificationCodeAsync(string email);
     Task<UserEmailStatusResponse> GetUserEmailStatusAsync(string userId);
+    Task<ForgotPasswordResponse> ForgotPasswordAsync(ForgotPasswordRequest request);
+    Task<VerifyResetCodeResponse> VerifyResetCodeAsync(VerifyResetCodeRequest request);
+    Task<ResetPasswordResponse> ResetPasswordAsync(ResetPasswordRequest request);
 }
 
 

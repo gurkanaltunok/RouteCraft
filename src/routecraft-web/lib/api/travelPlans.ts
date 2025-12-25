@@ -27,6 +27,7 @@ export interface TravelPlanDto {
   totalRatings: number;
   creatorId: string;
   creatorName: string;
+  creatorImageUrl?: string | null;
   routePath: CoordinateDto[] | null;
   stops: StopDto[] | null;
   coverImageUrl?: string | null;
@@ -43,6 +44,33 @@ export interface CreateTravelPlanRequest {
   routePath?: CoordinateDto[] | null;
   stops?: StopDto[] | null;
   coverImageUrl?: string | null;
+}
+
+// Activity Feed Types
+export enum ActivityType {
+  NewRoute = 1,
+  Comment = 2,
+  Rating = 3,
+  Favorite = 4,
+  Follow = 5
+}
+
+export interface ActivityFeedItemDto {
+  activityId: number;
+  type: ActivityType;
+  timestamp: string;
+  actorId: string;
+  actorName: string;
+  actorImageUrl?: string | null;
+  travelPlanId?: number | null;
+  travelPlanTitle?: string | null;
+  travelPlanCoverImageUrl?: string | null;
+  travelPlanType?: number | null;
+  commentText?: string | null;
+  ratingStars?: number | null;
+  targetUserId?: string | null;
+  targetUserName?: string | null;
+  targetUserImageUrl?: string | null;
 }
 
 export const travelPlansApi = {
@@ -86,6 +114,13 @@ export const travelPlansApi = {
     params.append('skip', skip.toString());
     params.append('take', take.toString());
     return apiClient.get<TravelPlanDto[]>(`/api/travelplans/feed?${params.toString()}`);
+  },
+
+  getActivityFeed: async (skip = 0, take = 20): Promise<ActivityFeedItemDto[]> => {
+    const params = new URLSearchParams();
+    params.append('skip', skip.toString());
+    params.append('take', take.toString());
+    return apiClient.get<ActivityFeedItemDto[]>(`/api/travelplans/activity-feed?${params.toString()}`);
   },
 };
 

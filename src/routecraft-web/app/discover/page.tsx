@@ -4,12 +4,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { followApi, UserProfileSummaryDto } from '@/lib/api/follow';
-import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import { travelPlansApi, ActivityFeedItemDto, ActivityType } from '@/lib/api/travelPlans';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
-import TravelPlanCard from '@/app/components/TravelPlanCard';
+import { getRelativeTime } from '@/lib/utils/dateUtils';
+
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
 
 export default function DiscoverPage() {
   const router = useRouter();
@@ -25,28 +31,33 @@ export default function DiscoverPage() {
   const [searchTimeout, setSearchTimeout] = useState<NodeJS.Timeout | null>(null);
   
   // Feed state
-  const [travelPlans, setTravelPlans] = useState<TravelPlanDto[]>([]);
+  const [activities, setActivities] = useState<ActivityFeedItemDto[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
   const [hasMore, setHasMore] = useState(true);
   const [skip, setSkip] = useState(0);
   const take = 20;
 
   const loadFeed = useCallback(async (currentSkip: number = 0) => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      console.log('[Feed] Not authenticated, skipping feed load');
+      return;
+    }
 
+    console.log('[Feed] Loading feed, skip:', currentSkip);
     setIsLoadingFeed(true);
     try {
-      const plans = await travelPlansApi.getFeed(currentSkip, take);
-      if (plans.length < take) {
+      const feedItems = await travelPlansApi.getActivityFeed(currentSkip, take);
+      console.log('[Feed] Received items:', feedItems.length, feedItems);
+      if (feedItems.length < take) {
         setHasMore(false);
       }
       if (currentSkip === 0) {
-        setTravelPlans(plans);
+        setActivities(feedItems);
       } else {
-        setTravelPlans((prev) => [...prev, ...plans]);
+        setActivities((prev) => [...prev, ...feedItems]);
       }
     } catch (error: any) {
-      console.error('Error loading feed:', error);
+      console.error('[Feed] Error loading feed:', error);
       // Don't show error toast for 401 - user might not be authenticated
       if (error?.status !== 401) {
         showToast('An error occurred while loading feed', 'error');
@@ -81,13 +92,38 @@ export default function DiscoverPage() {
     }
   }, [isAuthenticated, showToast]);
 
+  // Load feed when authenticated
   useEffect(() => {
-    if (!authLoading && isAuthenticated) {
-      loadFeed(0);
-    } else if (!authLoading && !isAuthenticated) {
-      setIsLoadingFeed(false);
-    }
-  }, [isAuthenticated, authLoading, loadFeed]);
+    const fetchFeed = async () => {
+      if (!isAuthenticated || authLoading) {
+        console.log('[Feed] Skipping - authLoading:', authLoading, 'isAuthenticated:', isAuthenticated);
+        if (!authLoading && !isAuthenticated) {
+          setIsLoadingFeed(false);
+        }
+        return;
+      }
+      
+      console.log('[Feed] Starting feed load...');
+      setIsLoadingFeed(true);
+      try {
+        const feedItems = await travelPlansApi.getActivityFeed(0, take);
+        console.log('[Feed] Received items:', feedItems.length, feedItems);
+        if (feedItems.length < take) {
+          setHasMore(false);
+        }
+        setActivities(feedItems);
+      } catch (error: any) {
+        console.error('[Feed] Error loading feed:', error);
+        if (error?.status !== 401) {
+          showToast('An error occurred while loading feed', 'error');
+        }
+      } finally {
+        setIsLoadingFeed(false);
+      }
+    };
+
+    fetchFeed();
+  }, [isAuthenticated, authLoading]);
 
   useEffect(() => {
     // Debounce search
@@ -132,6 +168,79 @@ export default function DiscoverPage() {
 
   const handleSearch = (query: string) => {
     setSearchTerm(query);
+  };
+
+  // Helper function to get activity description and icon
+  const getActivityInfo = (activity: ActivityFeedItemDto) => {
+    switch (activity.type) {
+      case ActivityType.NewRoute:
+        return {
+          icon: (
+            <svg className="w-5 h-5 text-[#1C4633]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+          ),
+          text: 'shared a new route',
+          color: 'bg-[#1C4633]/10'
+        };
+      case ActivityType.Comment:
+        return {
+          icon: (
+            <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          ),
+          text: 'commented on a route',
+          color: 'bg-blue-100'
+        };
+      case ActivityType.Rating:
+        return {
+          icon: (
+            <svg className="w-5 h-5 text-[#DA922B]" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+            </svg>
+          ),
+          text: `rated a route ${activity.ratingStars} stars`,
+          color: 'bg-[#DA922B]/10'
+        };
+      case ActivityType.Favorite:
+        return {
+          icon: (
+            <svg className="w-5 h-5 text-red-500" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+            </svg>
+          ),
+          text: 'favorited a route',
+          color: 'bg-red-100'
+        };
+      case ActivityType.Follow:
+        return {
+          icon: (
+            <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+            </svg>
+          ),
+          text: `started following ${activity.targetUserName}`,
+          color: 'bg-purple-100'
+        };
+      default:
+        return {
+          icon: null,
+          text: 'did something',
+          color: 'bg-gray-100'
+        };
+    }
+  };
+
+  // Route type names
+  const getRouteTypeName = (type: number | null | undefined) => {
+    switch (type) {
+      case 1: return 'Hiking';
+      case 2: return 'Biking';
+      case 3: return 'Road Trip';
+      case 4: return 'Walking';
+      default: return 'Route';
+    }
   };
 
 
@@ -249,20 +358,20 @@ export default function DiscoverPage() {
                           onClick={() => handleUserClick(user.userId)}
                         >
                           <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                              {user.profileImageUrl ? (
+                            <div className={`w-14 h-14 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-white shadow-sm ${
+                              getImageUrl(user.profileImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                            }`}>
+                              {getImageUrl(user.profileImageUrl) ? (
                                 <img
-                                  src={user.profileImageUrl}
+                                  src={getImageUrl(user.profileImageUrl)!}
                                   alt={user.userName}
                                   className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
-                                  }}
                                 />
-                              ) : null}
-                              <span className={`text-white font-bold text-lg ${user.profileImageUrl ? 'hidden' : ''}`}>
-                                {user.userName?.[0]?.toUpperCase() || 'U'}
-                              </span>
+                              ) : (
+                                <span className="text-white font-bold text-lg">
+                                  {user.userName?.[0]?.toUpperCase() || 'U'}
+                                </span>
+                              )}
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-1">
@@ -315,14 +424,36 @@ export default function DiscoverPage() {
             {/* Feed Section - Only show for authenticated users */}
             {isAuthenticated && (
               <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-6">
-                <h2 className="text-xl font-semibold text-[#1C4633] mb-6">Activity Feed</h2>
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold text-[#1C4633]">Activity Feed</h2>
+                  <button
+                    onClick={() => {
+                      setSkip(0);
+                      setHasMore(true);
+                      loadFeed(0);
+                    }}
+                    disabled={isLoadingFeed}
+                    className="flex items-center gap-2 px-3 py-1.5 text-sm text-[#1C4633] hover:bg-[#1C4633]/10 rounded-lg transition-colors disabled:opacity-50"
+                    title="Refresh feed"
+                  >
+                    <svg 
+                      className={`w-4 h-4 ${isLoadingFeed ? 'animate-spin' : ''}`} 
+                      fill="none" 
+                      stroke="currentColor" 
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Refresh
+                  </button>
+                </div>
                 
-                {isLoadingFeed && travelPlans.length === 0 ? (
+                {isLoadingFeed && activities.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633]"></div>
                   <p className="mt-4 text-gray-600">Loading activities...</p>
                 </div>
-              ) : travelPlans.length === 0 ? (
+              ) : activities.length === 0 ? (
                 <div className="text-center py-12">
                   <svg
                     className="w-16 h-16 text-gray-300 mx-auto mb-4"
@@ -334,13 +465,35 @@ export default function DiscoverPage() {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeWidth={2}
-                      d="M12 4v16m8-8H4"
+                      d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"
                     />
                   </svg>
-                  <p className="text-gray-500 text-lg font-medium mb-2">No activities yet</p>
-                  <p className="text-sm text-gray-400 mb-6">
-                    Follow other users to see their routes and activities in your feed
+                  <p className="text-gray-500 text-lg font-medium mb-2">Your feed is empty</p>
+                  <p className="text-sm text-gray-400 mb-2">
+                    When you follow other users, you'll see their activities here:
                   </p>
+                  <div className="text-left max-w-xs mx-auto mb-6 space-y-1">
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span className="w-2 h-2 bg-[#1C4633] rounded-full"></span>
+                      New routes they share
+                    </p>
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+                      Comments they leave
+                    </p>
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span className="w-2 h-2 bg-[#DA922B] rounded-full"></span>
+                      Ratings they give
+                    </p>
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                      Routes they favorite
+                    </p>
+                    <p className="text-sm text-gray-500 flex items-center gap-2">
+                      <span className="w-2 h-2 bg-purple-500 rounded-full"></span>
+                      Users they follow
+                    </p>
+                  </div>
                   <button
                     onClick={() => {
                       const searchInput = document.querySelector('input[placeholder*="Search by username"]') as HTMLInputElement;
@@ -351,44 +504,143 @@ export default function DiscoverPage() {
                     }}
                     className="px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-colors"
                   >
-                    Discover Users
+                    Find Users to Follow
                   </button>
                 </div>
               ) : (
                 <>
-                  <div className="space-y-6">
-                    {travelPlans.map((plan) => (
-                      <div
-                        key={plan.travelPlanID}
-                        className="bg-gray-50 rounded-xl border border-[#1C4633]/20 p-6 hover:shadow-lg transition-all"
-                      >
-                        {/* Activity Header */}
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                            <span className="text-white font-bold">
-                              {plan.creatorName?.[0]?.toUpperCase() || 'U'}
-                            </span>
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <Link
-                                href={`/profile/${plan.creatorId}`}
-                                className="font-semibold text-[#1C4633] hover:underline"
-                              >
-                                {plan.creatorName}
-                              </Link>
-                              <span className="text-gray-500">•</span>
-                              <span className="text-sm text-gray-500">created a new route</span>
+                  <div className="space-y-4">
+                    {activities.map((activity, index) => {
+                      const activityInfo = getActivityInfo(activity);
+                      return (
+                        <div
+                          key={`${activity.type}-${activity.activityId}-${index}`}
+                          className="bg-gray-50 rounded-xl border border-gray-200 p-4 hover:shadow-md transition-all"
+                        >
+                          {/* Activity Header */}
+                          <div className="flex items-start gap-3">
+                            {/* Actor Avatar */}
+                            <Link href={`/profile/${activity.actorId}`} className="flex-shrink-0">
+                              <div className={`w-12 h-12 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-sm ${
+                                getImageUrl(activity.actorImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                              }`}>
+                                {getImageUrl(activity.actorImageUrl) ? (
+                                  <img src={getImageUrl(activity.actorImageUrl)!} alt={activity.actorName} className="w-full h-full object-cover" />
+                                ) : (
+                                  <span className="text-white font-bold">
+                                    {activity.actorName?.[0]?.toUpperCase() || 'U'}
+                                  </span>
+                                )}
+                              </div>
+                            </Link>
+
+                            {/* Activity Content */}
+                            <div className="flex-1 min-w-0">
+                              {/* Activity Info */}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Link
+                                  href={`/profile/${activity.actorId}`}
+                                  className="font-semibold text-[#1C4633] hover:underline"
+                                >
+                                  {activity.actorName}
+                                </Link>
+                                <span className="text-gray-600 text-sm">{activityInfo.text}</span>
+                              </div>
+                              <p className="text-xs text-gray-400 mt-1">{getRelativeTime(activity.timestamp)}</p>
+
+                              {/* Activity Details based on type */}
+                              {(activity.type === ActivityType.NewRoute || 
+                                activity.type === ActivityType.Comment || 
+                                activity.type === ActivityType.Rating || 
+                                activity.type === ActivityType.Favorite) && activity.travelPlanId && (
+                                <Link 
+                                  href={`/routes/${activity.travelPlanId}`}
+                                  className="mt-3 block bg-white rounded-lg border border-gray-200 p-3 hover:border-[#1C4633]/40 transition-colors"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    {/* Route Cover */}
+                                    <div className="w-16 h-16 rounded-lg bg-gray-200 overflow-hidden flex-shrink-0">
+                                      {activity.travelPlanCoverImageUrl ? (
+                                        <img 
+                                          src={activity.travelPlanCoverImageUrl} 
+                                          alt={activity.travelPlanTitle || 'Route'} 
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-[#1C4633]/10">
+                                          <svg className="w-8 h-8 text-[#1C4633]/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                                          </svg>
+                                        </div>
+                                      )}
+                                    </div>
+                                    {/* Route Info */}
+                                    <div className="flex-1 min-w-0">
+                                      <p className="font-medium text-gray-900 truncate">{activity.travelPlanTitle}</p>
+                                      <p className="text-xs text-gray-500">{getRouteTypeName(activity.travelPlanType)}</p>
+                                      {activity.type === ActivityType.Comment && activity.commentText && (
+                                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">"{activity.commentText}"</p>
+                                      )}
+                                      {activity.type === ActivityType.Rating && activity.ratingStars && (
+                                        <div className="flex items-center gap-1 mt-1">
+                                          {[1, 2, 3, 4, 5].map((star) => (
+                                            <svg
+                                              key={star}
+                                              className={`w-4 h-4 ${star <= activity.ratingStars! ? 'text-[#DA922B]' : 'text-gray-300'}`}
+                                              fill="currentColor"
+                                              viewBox="0 0 24 24"
+                                            >
+                                              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                                            </svg>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <svg className="w-5 h-5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                    </svg>
+                                  </div>
+                                </Link>
+                              )}
+
+                              {/* Follow Activity - Show target user */}
+                              {activity.type === ActivityType.Follow && activity.targetUserId && (
+                                <Link 
+                                  href={`/profile/${activity.targetUserId}`}
+                                  className="mt-3 block bg-white rounded-lg border border-gray-200 p-3 hover:border-[#1C4633]/40 transition-colors"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-sm ${
+                                      getImageUrl(activity.targetUserImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                                    }`}>
+                                      {getImageUrl(activity.targetUserImageUrl) ? (
+                                        <img src={getImageUrl(activity.targetUserImageUrl)!} alt={activity.targetUserName || 'User'} className="w-full h-full object-cover" />
+                                      ) : (
+                                        <span className="text-white font-bold text-sm">
+                                          {activity.targetUserName?.[0]?.toUpperCase() || 'U'}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="font-medium text-gray-900">{activity.targetUserName}</p>
+                                      <p className="text-xs text-gray-500">View profile</p>
+                                    </div>
+                                    <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                    </svg>
+                                  </div>
+                                </Link>
+                              )}
+                            </div>
+
+                            {/* Activity Type Icon */}
+                            <div className={`w-10 h-10 rounded-full ${activityInfo.color} flex items-center justify-center flex-shrink-0`}>
+                              {activityInfo.icon}
                             </div>
                           </div>
                         </div>
-
-                        {/* Route Card */}
-                        <div className="ml-14">
-                          <TravelPlanCard travelPlan={plan} />
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* Load More */}

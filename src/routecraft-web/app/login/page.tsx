@@ -195,9 +195,9 @@ export default function LoginPage() {
                 </label>
               </div>
               <div className="text-sm">
-                <a href="#" className="font-medium text-[#1C4633] hover:text-[#DA922B]">
+                <Link href="/forgot-password" className="font-medium text-[#1C4633] hover:text-[#DA922B]">
                   Forgot password?
-                </a>
+                </Link>
               </div>
             </div>
 

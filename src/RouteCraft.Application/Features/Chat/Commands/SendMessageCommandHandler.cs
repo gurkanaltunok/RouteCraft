@@ -42,6 +42,7 @@ public class SendMessageCommandHandler : IRequestHandler<SendMessageCommand, Cha
         {
             var groupChat = await _context.GroupChats
                 .Include(gc => gc.Participants)
+                .Include(gc => gc.Group)
                 .FirstOrDefaultAsync(gc => gc.GroupChatID == request.GroupChatId.Value && !gc.IsDeleted, cancellationToken);
 
             if (groupChat == null)
@@ -53,6 +54,16 @@ public class SendMessageCommandHandler : IRequestHandler<SendMessageCommand, Cha
             if (!isParticipant)
             {
                 throw new UnauthorizedAccessException("You are not a participant of this group chat.");
+            }
+
+            // Check if this is an admin-only chat (Announcement channel)
+            if (groupChat.IsAdminOnly)
+            {
+                // Only group creator (admin) can send messages
+                if (groupChat.Group.CreatorId != request.SenderId)
+                {
+                    throw new UnauthorizedAccessException("Only the group admin can send messages in announcement channels.");
+                }
             }
         }
         else if (request.PrivateChatId.HasValue)

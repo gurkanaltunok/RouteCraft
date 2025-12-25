@@ -16,6 +16,12 @@ const difficultyLabels: { [key: number]: string } = {
   3: 'Hard',
 };
 
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
+
 export default function FeaturedRoutes() {
   const [routes, setRoutes] = useState<TravelPlanDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -146,9 +152,24 @@ export default function FeaturedRoutes() {
                     </div>
 
                     <div className="mt-3 pt-3 border-t border-gray-200">
-                      <p className="text-xs text-gray-500">
-                        by <span className="font-medium text-[#1C4633]">{route.creatorName}</span>
-                      </p>
+                      <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <div className={`w-5 h-5 rounded-full flex items-center justify-center overflow-hidden ring-1 ring-white shadow-sm ${
+                          getImageUrl(route.creatorImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                        }`}>
+                          {getImageUrl(route.creatorImageUrl) ? (
+                            <img 
+                              src={getImageUrl(route.creatorImageUrl)!} 
+                              alt={route.creatorName} 
+                              className="w-full h-full object-cover" 
+                            />
+                          ) : (
+                            <span className="text-white text-[8px] font-bold">
+                              {route.creatorName?.[0]?.toUpperCase() || 'U'}
+                            </span>
+                          )}
+                        </div>
+                        <span>by <span className="font-medium text-[#1C4633]">{route.creatorName}</span></span>
+                      </div>
                     </div>
                   </div>
                 </Link>

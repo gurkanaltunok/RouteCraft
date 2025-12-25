@@ -11,6 +11,7 @@ export interface GroupEventDto {
   travelPlanID: number;
   travelPlanTitle?: string | null;
   travelPlanDescription?: string | null;
+  travelPlanCoverImageUrl?: string | null;
   currentParticipants: number;
   createdByUserId: string;
   createdByUserName: string;

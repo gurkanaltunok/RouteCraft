@@ -56,11 +56,57 @@ public class GroupService : IGroupService
             _context.UserGroups.Add(userGroup);
             await _context.SaveChangesAsync(cancellationToken);
 
+            // Create two group chat channels automatically
+            // 1. Announcement channel - Only admin can send messages
+            var announcementChat = new GroupChat
+            {
+                GroupID = group.GroupID,
+                Name = $"📢 {group.Name} - Announcements",
+                Description = "Announcements from group admin. Only admin can post here.",
+                ChatType = GroupChatType.Announcement,
+                IsAdminOnly = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            _context.GroupChats.Add(announcementChat);
+            
+            // 2. Discussion channel - All members can send messages
+            var discussionChat = new GroupChat
+            {
+                GroupID = group.GroupID,
+                Name = $"💬 {group.Name} - Discussion",
+                Description = "General discussion for all group members.",
+                ChatType = GroupChatType.Discussion,
+                IsAdminOnly = false,
+                CreatedAt = DateTime.UtcNow
+            };
+            _context.GroupChats.Add(discussionChat);
+            
+            await _context.SaveChangesAsync(cancellationToken);
+
+            // Add creator as participant to both chats
+            var announcementParticipant = new GroupChatParticipant
+            {
+                GroupChatID = announcementChat.GroupChatID,
+                UserId = creatorUserId,
+                JoinedAt = DateTime.UtcNow
+            };
+            _context.GroupChatParticipants.Add(announcementParticipant);
+
+            var discussionParticipant = new GroupChatParticipant
+            {
+                GroupChatID = discussionChat.GroupChatID,
+                UserId = creatorUserId,
+                JoinedAt = DateTime.UtcNow
+            };
+            _context.GroupChatParticipants.Add(discussionParticipant);
+            
+            await _context.SaveChangesAsync(cancellationToken);
+
             // Get creator info
             var creator = await _context.Users
                 .FirstOrDefaultAsync(u => u.Id == creatorUserId, cancellationToken);
 
-            _logger.LogInformation("Group created successfully: {GroupId} by user {UserId}, IsPublic: {IsPublic}", 
+            _logger.LogInformation("Group created successfully: {GroupId} by user {UserId}, IsPublic: {IsPublic}. Created announcement and discussion chats.", 
                 group.GroupID, creatorUserId, group.IsPublic);
 
             return new GroupDto
@@ -188,6 +234,32 @@ public class GroupService : IGroupService
         _context.UserGroups.Add(userGroup);
         await _context.SaveChangesAsync(cancellationToken);
         
+        // Automatically add user to all group chat channels
+        var groupChats = await _context.GroupChats
+            .Where(gc => gc.GroupID == groupId && !gc.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        foreach (var chat in groupChats)
+        {
+            var existingParticipant = await _context.GroupChatParticipants
+                .AnyAsync(p => p.GroupChatID == chat.GroupChatID && p.UserId == userId, cancellationToken);
+            
+            if (!existingParticipant)
+            {
+                var participant = new GroupChatParticipant
+                {
+                    GroupChatID = chat.GroupChatID,
+                    UserId = userId,
+                    JoinedAt = DateTime.UtcNow
+                };
+                _context.GroupChatParticipants.Add(participant);
+            }
+        }
+        
+        await _context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} joined group {GroupId} and added to {ChatCount} chat channels", 
+            userId, groupId, groupChats.Count);
+        
         return true;
     }
 
@@ -199,7 +271,21 @@ public class GroupService : IGroupService
         if (userGroup == null) return false;
 
         _context.UserGroups.Remove(userGroup);
+        
+        // Mark user as left in all group chat channels
+        var participants = await _context.GroupChatParticipants
+            .Include(p => p.GroupChat)
+            .Where(p => p.GroupChat.GroupID == groupId && p.UserId == userId && !p.HasLeft)
+            .ToListAsync(cancellationToken);
+
+        foreach (var participant in participants)
+        {
+            participant.HasLeft = true;
+        }
+        
         await _context.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} left group {GroupId} and removed from {ChatCount} chat channels", 
+            userId, groupId, participants.Count);
 
         return true;
     }
@@ -214,6 +300,7 @@ public class GroupService : IGroupService
                 UserID = ug.UserID,
                 UserName = ug.User.UserName,
                 UserEmail = ug.User.Email,
+                ProfileImageUrl = ug.User.ProfileImageUrl,
                 GroupID = ug.GroupID,
                 GroupName = ug.Group.Name
             })
@@ -339,9 +426,11 @@ public class GroupService : IGroupService
 
             if (isMember)
             {
-                // Mark notification as read and return
+                // User is already a member, delete the notification
+                notification.IsDeleted = true;
                 notification.IsRead = true;
                 await _context.SaveChangesAsync(cancellationToken);
+                _logger.LogInformation("User {UserId} already a member of group {GroupId}, notification deleted", userId, groupId);
                 return true;
             }
 

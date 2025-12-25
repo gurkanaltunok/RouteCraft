@@ -7,6 +7,7 @@ import { authApi } from '@/lib/api/auth';
 import { userApi, UserProfile } from '@/lib/api/user';
 import { followApi, UserFollowDto } from '@/lib/api/follow';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import Image from 'next/image';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import TravelPlanCard from '../components/TravelPlanCard';
@@ -37,11 +38,11 @@ export default function ProfilePage() {
   // Form state
   const [editData, setEditData] = useState({
     userName: '',
+    email: '',
     bio: '',
   });
 
   // Email verification state
-  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [isSendingCode, setIsSendingCode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
@@ -57,6 +58,7 @@ export default function ProfilePage() {
       setProfile(userProfile);
       setEditData({
         userName: userProfile.userName,
+        email: userProfile.email,
         bio: userProfile.bio || '',
       });
       // Load follow stats after profile is loaded
@@ -78,15 +80,7 @@ export default function ProfilePage() {
     }
   };
 
-  const checkEmailVerificationStatus = async () => {
-    try {
-      const response = await authApi.getEmailStatus();
-      setEmailVerified(response.emailVerified);
-    } catch (error) {
-      console.error('Error checking email status:', error);
-      setEmailVerified(false);
-    }
-  };
+
 
   const loadFollowStats = async () => {
     try {
@@ -148,6 +142,7 @@ export default function ProfilePage() {
     if (profile) {
       setEditData({
         userName: profile.userName,
+        email: profile.email,
         bio: profile.bio || '',
       });
     }
@@ -164,11 +159,17 @@ export default function ProfilePage() {
     try {
       const updated = await userApi.updateProfile({
         userName: editData.userName.trim(),
+        email: editData.email.trim() !== profile.email ? editData.email.trim() : undefined,
         bio: editData.bio.trim() || undefined,
       });
       setProfile(updated);
       setIsEditing(false);
-      setMessage({ type: 'success', text: 'Profile updated successfully!' });
+      // Email değiştiyse doğrulama mesajı göster
+      if (editData.email.trim() !== profile.email) {
+        setMessage({ type: 'success', text: 'Profile updated! Please verify your new email address.' });
+      } else {
+        setMessage({ type: 'success', text: 'Profile updated successfully!' });
+      }
     } catch (error: any) {
       setMessage({ type: 'error', text: error.message || 'Failed to update profile.' });
     } finally {
@@ -250,10 +251,10 @@ export default function ProfilePage() {
       });
       if (response.success) {
         setMessage({ type: 'success', text: 'Email verified successfully!' });
-        setEmailVerified(true);
         setShowVerificationInput(false);
         setVerificationCode('');
-        await checkEmailVerificationStatus();
+        // Reload profile to get updated emailVerified status
+        await loadProfile();
       } else {
         setMessage({ type: 'error', text: response.errors.join(', ') || 'Verification failed.' });
       }
@@ -290,7 +291,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (isAuthenticated) {
       loadProfile();
-      checkEmailVerificationStatus();
       loadFollowStats();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -355,11 +355,13 @@ export default function ProfilePage() {
 
             {/* Profile Image */}
             <div className="flex flex-col items-center mb-8">
-              <div className="relative group">
+              <div 
+                className="relative group cursor-pointer"
+                onClick={!isUploading ? handleImageClick : undefined}
+              >
                 <div
-                  onClick={!isUploading ? handleImageClick : undefined}
                   className={`w-32 h-32 rounded-full overflow-hidden border-4 border-[#1C4633]/20 ${
-                    !isUploading ? 'cursor-pointer hover:border-[#1C4633]/40 transition-all' : ''
+                    !isUploading ? 'hover:border-[#1C4633]/40 transition-all' : ''
                   }`}
                 >
                   {getImageUrl(profile.profileImageUrl) ? (
@@ -375,7 +377,7 @@ export default function ProfilePage() {
                   )}
                 </div>
                 {!isUploading && (
-                  <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                  <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                     <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -383,7 +385,7 @@ export default function ProfilePage() {
                   </div>
                 )}
                 {isUploading && (
-                  <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center">
+                  <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center pointer-events-none">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
                   </div>
                 )}
@@ -436,26 +438,49 @@ export default function ProfilePage() {
               {/* Email */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-gray-900">
-                    {profile.email}
+                {isEditing ? (
+                  <div className="space-y-2">
+                    <input
+                      type="email"
+                      value={editData.email}
+                      onChange={(e) => setEditData({ ...editData, email: e.target.value })}
+                      className="w-full px-4 py-3 bg-white border border-[#1C4633]/30 rounded-lg focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] outline-none transition-all text-gray-900"
+                      placeholder="Email address"
+                    />
+                    {editData.email !== profile.email && (
+                      <p className="text-sm text-amber-600 flex items-center gap-1">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Email değişikliği sonrası yeniden doğrulama gerekecektir
+                      </p>
+                    )}
                   </div>
-                  {emailVerified === false && (
-                    <button
-                      onClick={handleSendVerificationCode}
-                      disabled={isSendingCode}
-                      className="px-4 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
-                    >
-                      {isSendingCode ? 'Sending...' : 'Verify Email'}
-                    </button>
-                  )}
-                  {emailVerified === true && (
-                    <span className="px-4 py-3 bg-green-100 text-green-700 rounded-lg font-medium whitespace-nowrap">
-                      ✓ Verified
-                    </span>
-                  )}
-                </div>
-                {emailVerified === false && (
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 flex items-center justify-between">
+                      <span>{profile.email}</span>
+                      {profile.emailVerified && (
+                        <span className="flex items-center gap-1 text-green-600 text-sm font-medium">
+                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                          </svg>
+                          Verified
+                        </span>
+                      )}
+                    </div>
+                    {!profile.emailVerified && (
+                      <button
+                        onClick={handleSendVerificationCode}
+                        disabled={isSendingCode}
+                        className="px-4 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                      >
+                        {isSendingCode ? 'Sending...' : 'Verify Email'}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {!isEditing && !profile.emailVerified && (
                   <p className="mt-2 text-sm text-gray-500">
                     Please verify your email to enable commenting on routes.
                   </p>
@@ -655,10 +680,12 @@ export default function ProfilePage() {
                           onClick={() => router.push(`/profile/${follow.followerId}`)}
                         >
                           <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                              {follow.followerImageUrl ? (
+                            <div className={`w-14 h-14 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20 ${
+                              getImageUrl(follow.followerImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                            }`}>
+                              {getImageUrl(follow.followerImageUrl) ? (
                                 <img
-                                  src={follow.followerImageUrl}
+                                  src={getImageUrl(follow.followerImageUrl)!}
                                   alt={follow.followerName}
                                   className="w-full h-full object-cover"
                                 />
@@ -707,10 +734,12 @@ export default function ProfilePage() {
                           onClick={() => router.push(`/profile/${follow.followingId}`)}
                         >
                           <div className="flex items-center gap-4">
-                            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                              {follow.followingImageUrl ? (
+                            <div className={`w-14 h-14 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20 ${
+                              getImageUrl(follow.followingImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                            }`}>
+                              {getImageUrl(follow.followingImageUrl) ? (
                                 <img
-                                  src={follow.followingImageUrl}
+                                  src={getImageUrl(follow.followingImageUrl)!}
                                   alt={follow.followingName}
                                   className="w-full h-full object-cover"
                                 />

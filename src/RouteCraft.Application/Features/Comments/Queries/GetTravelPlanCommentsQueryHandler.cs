@@ -44,6 +44,7 @@ public class GetTravelPlanCommentsQueryHandler : IRequestHandler<GetTravelPlanCo
             AuthorID = c.AuthorID,
             AuthorName = c.Author?.UserName,
             AuthorEmail = c.Author?.Email,
+            AuthorImageUrl = c.Author?.ProfileImageUrl,
             TravelPlanID = c.TravelPlanID
         }).ToList();
     }

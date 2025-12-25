@@ -15,6 +15,7 @@ public class TravelPlanDto
     public int TotalRatings { get; set; }
     public string CreatorId { get; set; } = string.Empty;
     public string CreatorName { get; set; } = string.Empty;
+    public string? CreatorImageUrl { get; set; }
     public List<CoordinateDto>? RoutePath { get; set; }
     public List<StopDto>? Stops { get; set; }
     public string? CoverImageUrl { get; set; }

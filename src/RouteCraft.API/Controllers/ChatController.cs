@@ -276,5 +276,81 @@ public class ChatController : ControllerBase
             return StatusCode(500, new { message = "An error occurred." });
         }
     }
+
+    /// <summary>
+    /// Mark all messages in a private chat as read
+    /// </summary>
+    [HttpPost("private/{privateChatId}/read")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<int>> MarkPrivateChatMessagesAsRead(int privateChatId)
+    {
+        var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                           ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            return Unauthorized(new { message = "User ID not found in token." });
+        }
+
+        var command = new MarkMessagesAsReadCommand
+        {
+            UserId = currentUserId,
+            PrivateChatId = privateChatId
+        };
+
+        try
+        {
+            var markedCount = await _mediator.Send(command);
+            return Ok(new { markedAsRead = markedCount });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error marking messages as read");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    /// <summary>
+    /// Mark all messages in a group chat as read
+    /// </summary>
+    [HttpPost("group/{groupChatId}/read")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<int>> MarkGroupChatMessagesAsRead(int groupChatId)
+    {
+        var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                           ?? User.FindFirst("sub")?.Value;
+
+        if (string.IsNullOrEmpty(currentUserId))
+        {
+            return Unauthorized(new { message = "User ID not found in token." });
+        }
+
+        var command = new MarkMessagesAsReadCommand
+        {
+            UserId = currentUserId,
+            GroupChatId = groupChatId
+        };
+
+        try
+        {
+            var markedCount = await _mediator.Send(command);
+            return Ok(new { markedAsRead = markedCount });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error marking messages as read");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
 }
 

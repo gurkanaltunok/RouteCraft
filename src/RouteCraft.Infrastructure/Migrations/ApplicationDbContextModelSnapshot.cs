@@ -209,6 +209,9 @@ namespace RouteCraft.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -387,6 +390,9 @@ namespace RouteCraft.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupChatID"));
 
+                    b.Property<int>("ChatType")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -395,6 +401,9 @@ namespace RouteCraft.Infrastructure.Migrations
 
                     b.Property<int>("GroupID")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsAdminOnly")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");

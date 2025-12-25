@@ -20,6 +20,7 @@ export default function ChatWidget() {
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [totalUnreadCount, setTotalUnreadCount] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -34,6 +35,15 @@ export default function ChatWidget() {
       inputRef.current?.focus();
     }
   }, [isOpen, selectedChat]);
+
+  // Load unread count on mount and periodically
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadTotalUnreadCount();
+      const interval = setInterval(loadTotalUnreadCount, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [isAuthenticated]);
 
   // Load chats when widget opens
   useEffect(() => {
@@ -76,11 +86,29 @@ export default function ChatWidget() {
     };
   }, [isAuthenticated]);
 
+  const loadTotalUnreadCount = async () => {
+    try {
+      const [privateChatsData, groupChatsData] = await Promise.all([
+        chatApi.getUserPrivateChats(),
+        chatApi.getUserGroupChats()
+      ]);
+      const privateUnread = privateChatsData.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      const groupUnread = groupChatsData.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      setTotalUnreadCount(privateUnread + groupUnread);
+    } catch (error) {
+      console.error('Error loading unread count:', error);
+    }
+  };
+
   const loadPrivateChats = async (): Promise<PrivateChatDto[]> => {
     setIsLoading(true);
     try {
       const chats = await chatApi.getUserPrivateChats();
       setPrivateChats(chats);
+      // Update total unread count
+      const privateUnread = chats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      const groupUnread = groupChats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      setTotalUnreadCount(privateUnread + groupUnread);
       return chats;
     } catch (error) {
       console.error('Error loading private chats:', error);
@@ -95,6 +123,10 @@ export default function ChatWidget() {
     try {
       const chats = await chatApi.getUserGroupChats();
       setGroupChats(chats);
+      // Update total unread count
+      const privateUnread = privateChats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      const groupUnread = chats.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0);
+      setTotalUnreadCount(privateUnread + groupUnread);
     } catch (error) {
       console.error('Error loading group chats:', error);
     } finally {
@@ -187,6 +219,12 @@ export default function ChatWidget() {
     });
   };
 
+  const getImageUrl = (imageUrl?: string) => {
+    if (!imageUrl) return null;
+    if (imageUrl.startsWith('http')) return imageUrl;
+    return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+  };
+
   if (!isAuthenticated) return null;
 
   return (
@@ -211,6 +249,11 @@ export default function ChatWidget() {
               d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
             />
           </svg>
+          {totalUnreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
+              {totalUnreadCount > 9 ? '9+' : totalUnreadCount}
+            </span>
+          )}
         </button>
       )}
 
@@ -290,11 +333,13 @@ export default function ChatWidget() {
                           onClick={() => setSelectedChat(chat)}
                           className="w-full p-3 hover:bg-gray-50 transition-colors text-left flex items-center gap-3"
                         >
-                          <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
-                            {chat.otherUser?.imageUrl ? (
-                              <img src={chat.otherUser.imageUrl} alt={chat.otherUser.userName} className="w-full h-full object-cover" />
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20 ${
+                            getImageUrl(chat.otherUser?.imageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                          }`}>
+                            {getImageUrl(chat.otherUser?.imageUrl) ? (
+                              <img src={getImageUrl(chat.otherUser?.imageUrl)!} alt={chat.otherUser?.userName || 'User'} className="w-full h-full object-cover" />
                             ) : (
-                              <span className="text-[#1C4633] text-sm font-medium">
+                              <span className="text-white text-sm font-bold">
                                 {chat.otherUser?.userName?.[0]?.toUpperCase() || 'U'}
                               </span>
                             )}
@@ -343,16 +388,31 @@ export default function ChatWidget() {
                           onClick={() => setSelectedChat(chat)}
                           className="w-full p-3 hover:bg-gray-50 transition-colors text-left flex items-center gap-3"
                         >
-                          <div className="w-12 h-12 rounded-full bg-[#1C4633]/20 flex items-center justify-center overflow-hidden flex-shrink-0">
-                            <span className="text-[#1C4633] text-sm font-medium">
-                              {chat.groupName[0]?.toUpperCase() || 'G'}
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ${
+                            chat.chatType === 'Announcement' 
+                              ? 'bg-[#DA922B]/20' 
+                              : 'bg-[#1C4633]/20'
+                          }`}>
+                            <span className={`text-sm font-medium ${
+                              chat.chatType === 'Announcement' 
+                                ? 'text-[#DA922B]' 
+                                : 'text-[#1C4633]'
+                            }`}>
+                              {chat.chatType === 'Announcement' ? '📢' : '💬'}
                             </span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between mb-1">
-                              <p className="font-medium text-sm text-gray-900 truncate">
-                                {chat.groupName}
-                              </p>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p className="font-medium text-sm text-gray-900 truncate">
+                                  {chat.groupName}
+                                </p>
+                                {chat.chatType === 'Announcement' && (
+                                  <span className="text-xs bg-[#DA922B]/20 text-[#DA922B] px-1.5 py-0.5 rounded flex-shrink-0">
+                                    Announcements
+                                  </span>
+                                )}
+                              </div>
                               {chat.unreadCount > 0 && (
                                 <span className="bg-[#1C4633] text-white text-xs font-semibold rounded-full px-2 py-0.5 flex-shrink-0">
                                   {chat.unreadCount}
@@ -382,14 +442,22 @@ export default function ChatWidget() {
               <>
                 {/* Chat Header */}
                 <div className="border-b border-gray-200 p-3 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gray-300 flex items-center justify-center overflow-hidden">
-                    {'otherUser' in selectedChat && selectedChat.otherUser?.imageUrl ? (
-                      <img src={selectedChat.otherUser.imageUrl} alt={selectedChat.otherUser.userName} />
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-sm ${
+                    'groupChatID' in selectedChat 
+                      ? (selectedChat.chatType === 'Announcement' ? 'bg-[#DA922B]/20' : 'bg-[#1C4633]/20')
+                      : ('otherUser' in selectedChat && getImageUrl(selectedChat.otherUser?.imageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]')
+                  }`}>
+                    {'otherUser' in selectedChat && getImageUrl(selectedChat.otherUser?.imageUrl) ? (
+                      <img src={getImageUrl(selectedChat.otherUser?.imageUrl)!} alt={selectedChat.otherUser?.userName || 'User'} className="w-full h-full object-cover" />
+                    ) : 'groupChatID' in selectedChat ? (
+                      <span className={`text-sm font-medium ${
+                        selectedChat.chatType === 'Announcement' ? 'text-[#DA922B]' : 'text-[#1C4633]'
+                      }`}>
+                        {selectedChat.chatType === 'Announcement' ? '📢' : '💬'}
+                      </span>
                     ) : (
-                      <span className="text-gray-600 text-sm font-medium">
-                        {('otherUser' in selectedChat && selectedChat.otherUser?.userName?.[0]?.toUpperCase()) || 
-                         ('groupName' in selectedChat && selectedChat.groupName?.[0]?.toUpperCase()) || 
-                         'U'}
+                      <span className="text-white text-sm font-bold">
+                        {('otherUser' in selectedChat && selectedChat.otherUser?.userName?.[0]?.toUpperCase()) || 'U'}
                       </span>
                     )}
                   </div>
@@ -399,6 +467,13 @@ export default function ChatWidget() {
                        ('groupName' in selectedChat && selectedChat.groupName) || 
                        'User'}
                     </p>
+                    {'groupChatID' in selectedChat && (
+                      <p className="text-xs text-gray-500">
+                        {selectedChat.chatType === 'Announcement' 
+                          ? '📢 Announcements - Admin only' 
+                          : '💬 Discussion'}
+                      </p>
+                    )}
                   </div>
                   <button
                     onClick={() => {
@@ -431,10 +506,28 @@ export default function ChatWidget() {
                       return (
                         <div
                           key={message.chatMessageID}
-                          className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}
+                          className={`flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2`}
                         >
+                          {/* Profile image for other users */}
+                          {!isOwn && (
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-white shadow-sm ${
+                              getImageUrl(message.senderImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                            }`}>
+                              {getImageUrl(message.senderImageUrl) ? (
+                                <img 
+                                  src={getImageUrl(message.senderImageUrl)!} 
+                                  alt={message.senderName} 
+                                  className="w-full h-full object-cover" 
+                                />
+                              ) : (
+                                <span className="text-white text-xs font-bold">
+                                  {message.senderName?.[0]?.toUpperCase() || 'U'}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <div
-                            className={`max-w-[75%] rounded-lg px-3 py-2 ${
+                            className={`max-w-[70%] rounded-lg px-3 py-2 ${
                               isOwn
                                 ? 'bg-[#1C4633] text-white'
                                 : 'bg-gray-100 text-[#1C4633]'
@@ -505,33 +598,40 @@ export default function ChatWidget() {
 
                 {/* Message Input */}
                 <form onSubmit={handleSendMessage} className="border-t border-gray-200 p-3">
-                  <div className="flex gap-2">
-                    <input
-                      ref={inputRef}
-                      type="text"
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      placeholder="Type a message..."
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]"
-                      disabled={isSending}
-                    />
-                    <button
-                      type="submit"
-                      disabled={!newMessage.trim() || isSending}
-                      className="bg-[#1C4633] text-white px-4 py-2 rounded-lg hover:bg-[#1C4633]/90 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
-                    >
-                      {isSending ? (
-                        <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                        </svg>
-                      ) : (
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
+                  {/* Check if this is an admin-only chat and user is not admin */}
+                  {'groupChatID' in selectedChat && selectedChat.isAdminOnly && !selectedChat.isUserAdmin ? (
+                    <div className="text-center text-gray-500 py-2 px-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm">📢 Only the group admin can post announcements</p>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        placeholder="Type a message..."
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]"
+                        disabled={isSending}
+                      />
+                      <button
+                        type="submit"
+                        disabled={!newMessage.trim() || isSending}
+                        className="bg-[#1C4633] text-white px-4 py-2 rounded-lg hover:bg-[#1C4633]/90 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {isSending ? (
+                          <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </form>
               </>
             )}

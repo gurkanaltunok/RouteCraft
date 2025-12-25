@@ -125,6 +125,69 @@ public class AuthController : ControllerBase
             return StatusCode(500, new { message = "An error occurred." });
         }
     }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ForgotPasswordResponse>> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        try
+        {
+            var response = await _authService.ForgotPasswordAsync(request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred during forgot password request.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    [HttpPost("verify-reset-code")]
+    [AllowAnonymous]
+    public async Task<ActionResult<VerifyResetCodeResponse>> VerifyResetCode([FromBody] VerifyResetCodeRequest request)
+    {
+        try
+        {
+            var response = await _authService.VerifyResetCodeAsync(request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred during reset code verification.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ResetPasswordResponse>> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        try
+        {
+            var response = await _authService.ResetPasswordAsync(request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred during password reset.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
 }
 
 

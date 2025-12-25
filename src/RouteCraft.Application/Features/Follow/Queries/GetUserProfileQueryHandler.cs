@@ -43,18 +43,22 @@ public class GetUserProfileQueryHandler : IRequestHandler<GetUserProfileQuery, U
                            await _context.UserFollows
                                .AnyAsync(f => f.FollowerId == request.TargetUserId && f.FollowingId == request.CurrentUserId, cancellationToken);
 
+        // Email sadece kullanıcı kendi profiline bakarken gösterilsin
+        var isOwnProfile = !string.IsNullOrEmpty(request.CurrentUserId) && request.CurrentUserId == request.TargetUserId;
+
         return new UserProfileSummaryDto
         {
             UserId = user.Id,
             UserName = user.UserName ?? string.Empty,
-            Email = user.Email ?? string.Empty,
+            Email = isOwnProfile ? user.Email : null,
             ProfileImageUrl = user.ProfileImageUrl,
             Bio = user.Bio,
             FollowerCount = followerCount,
             FollowingCount = followingCount,
             TravelPlanCount = travelPlanCount,
             IsFollowing = isFollowing,
-            IsFollowedBy = isFollowedBy
+            IsFollowedBy = isFollowedBy,
+            CreatedAt = user.CreatedAt
         };
     }
 }

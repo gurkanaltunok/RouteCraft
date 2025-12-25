@@ -21,6 +21,8 @@ public class TravelPlanCommentDto
     public string? AuthorName { get; set; }
     [JsonPropertyName("authorEmail")]
     public string? AuthorEmail { get; set; }
+    [JsonPropertyName("authorImageUrl")]
+    public string? AuthorImageUrl { get; set; }
     [JsonPropertyName("travelPlanID")]
     public int TravelPlanID { get; set; }
 }

@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using RouteCraft.Application.DTOs;
 using RouteCraft.Application.DTOs.TravelPlan;
+using RouteCraft.Application.Features.Feed.Queries;
 using RouteCraft.Application.Features.TravelPlan.Queries;
 using RouteCraft.API.Services;
 using RouteCraft.Domain.Entities;
@@ -248,6 +250,42 @@ public class TravelPlansController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "An error occurred while retrieving feed.");
+            return StatusCode(500, new { message = "An error occurred." });
+        }
+    }
+
+    /// <summary>
+    /// Get comprehensive activity feed with all types of activities from followed users
+    /// </summary>
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    [HttpGet("activity-feed")]
+    [ProducesResponseType(typeof(List<ActivityFeedItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<List<ActivityFeedItemDto>>> GetActivityFeed([FromQuery] int skip = 0, [FromQuery] int take = 20)
+    {
+        try
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value 
+                        ?? User.FindFirst("sub")?.Value;
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Unauthorized(new { message = "User ID not found in token." });
+            }
+
+            var query = new GetActivityFeedQuery
+            {
+                UserId = userId,
+                Skip = skip,
+                Take = take
+            };
+
+            var feed = await _mediator.Send(query);
+            return Ok(feed);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while retrieving activity feed.");
             return StatusCode(500, new { message = "An error occurred." });
         }
     }

@@ -24,6 +24,9 @@ export interface GroupChatDto {
   groupName: string;
   name: string;
   description?: string;
+  chatType: 'Discussion' | 'Announcement'; // Chat türü
+  isAdminOnly: boolean; // Sadece admin mesaj atabilir mi?
+  isUserAdmin: boolean; // Kullanıcı bu grubun admini mi?
   createdAt: string;
   participantCount: number;
   unreadCount: number;
@@ -110,6 +113,16 @@ export const chatApi = {
       console.error('Error getting private chat ID from message ID:', error);
       return null;
     }
+  },
+
+  // Mark private chat messages as read
+  markPrivateChatAsRead: async (privateChatId: number): Promise<{ markedAsRead: number }> => {
+    return apiClient.post<{ markedAsRead: number }>(`/api/chat/private/${privateChatId}/read`);
+  },
+
+  // Mark group chat messages as read
+  markGroupChatAsRead: async (groupChatId: number): Promise<{ markedAsRead: number }> => {
+    return apiClient.post<{ markedAsRead: number }>(`/api/chat/group/${groupChatId}/read`);
   },
 };
 
