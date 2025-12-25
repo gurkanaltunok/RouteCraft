@@ -11,7 +11,7 @@ import TravelPlanCard from './components/TravelPlanCard';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
 
 export default function Home() {
-  const { isAuthenticated, isLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [trendingRoutes, setTrendingRoutes] = useState<TravelPlanDto[]>([]);
@@ -57,13 +57,6 @@ export default function Home() {
 
     loadTrendingRoutes();
   }, []);
-
-  // Redirect admin users to admin panel
-  useEffect(() => {
-    if (!isLoading && isAuthenticated && isAdmin) {
-      router.push('/admin');
-    }
-  }, [isLoading, isAuthenticated, isAdmin, router]);
 
   // Loading state
   if (isLoading) {

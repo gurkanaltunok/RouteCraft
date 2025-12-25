@@ -10,6 +10,13 @@ import AdminSidebar from '@/app/components/AdminSidebar';
 import { useToast } from '@/contexts/ToastContext';
 import { formatLocalDateTime, formatLocalDate } from '@/lib/utils/dateUtils';
 
+// SVG Icons
+const CloseIcon = () => (
+  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+  </svg>
+);
+
 export default function AdminUsersPage() {
   const { isAuthenticated, isLoading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
@@ -163,12 +170,12 @@ export default function AdminUsersPage() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
         <Header onSearch={() => {}} />
-        <div className="flex flex-1 overflow-hidden">
-          <AdminSidebar className="w-64 flex-shrink-0" />
-          <div className="flex-1 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633]"></div>
+        <div className="admin-layout">
+          <AdminSidebar />
+          <div className="admin-content flex items-center justify-center">
+            <div className="admin-spinner"></div>
           </div>
         </div>
       </div>
@@ -177,16 +184,22 @@ export default function AdminUsersPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
         <Header onSearch={() => {}} />
-        <div className="flex flex-1 overflow-hidden">
-          <AdminSidebar className="w-64 flex-shrink-0" />
-          <div className="flex-1 flex items-center justify-center">
-            <div className="bg-white rounded-lg border border-red-200 p-6 max-w-md text-center">
-              <p className="text-red-800 mb-4">{error}</p>
+        <div className="admin-layout">
+          <AdminSidebar />
+          <div className="admin-content flex items-center justify-center">
+            <div className="admin-card p-8 max-w-md text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
+                <svg className="w-8 h-8 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Error</h3>
+              <p className="text-gray-600 mb-6">{error}</p>
               <button
                 onClick={() => router.push('/admin')}
-                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#2d5a47] transition-colors"
+                className="admin-btn admin-btn-primary"
               >
                 Back to Admin Panel
               </button>
@@ -198,138 +211,77 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+    <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
       <Header onSearch={() => {}} />
       
-      <div className="flex flex-1" style={{ minHeight: 'calc(100vh - 4rem)' }}>
-        <AdminSidebar className="w-64 flex-shrink-0" style={{ minHeight: 'calc(100vh - 4rem)' }} />
+      <div className="admin-layout">
+        <AdminSidebar />
         
-          <div className="flex-1">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main className="admin-content">
+          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
             {/* Page Header */}
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <Link
-                  href="/admin"
-                  className="text-[#1C4633] hover:text-[#DA922B] transition-colors text-sm flex items-center gap-2 mb-2"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 19l-7-7 7-7"
-                    />
-                  </svg>
-                  Back to Admin Panel
-                </Link>
-                <h1 className="text-4xl font-bold text-[#1C4633]">User Management</h1>
-                <p className="text-gray-600 mt-2">Manage users, view statistics, and control account status</p>
-              </div>
+            <div className="admin-page-header">
+              <h1 className="admin-page-title">User Management</h1>
+              <p className="admin-page-subtitle">Manage users, view statistics, and control account status</p>
             </div>
 
             {/* Statistics */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-              <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-                <div className="flex items-center justify-between">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-gray-600 text-sm font-medium mb-1">Total Users</p>
-                    <p className="text-3xl font-bold text-[#1C4633]">{users.length}</p>
-                    <p className="text-xs text-gray-500 mt-1">All registered users</p>
+                    <p className="admin-stat-label">Total Users</p>
+                    <p className="admin-stat-value text-[#1C4633]">{users.length}</p>
+                    <p className="admin-stat-sublabel">All registered users</p>
                   </div>
-                  <div className="p-3 bg-blue-100 rounded-lg">
-                    <svg
-                      className="w-8 h-8 text-blue-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                      />
+                  <div className="admin-stat-icon bg-blue-50">
+                    <svg className="w-7 h-7 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
                     </svg>
                   </div>
                 </div>
               </div>
               
-              <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-gray-600 text-sm font-medium mb-1">Active Users</p>
-                    <p className="text-3xl font-bold text-green-600">{activeUsers}</p>
-                    <p className="text-xs text-gray-500 mt-1">{inactiveUsers} inactive</p>
+                    <p className="admin-stat-label">Active Users</p>
+                    <p className="admin-stat-value text-emerald-600">{activeUsers}</p>
+                    <p className="admin-stat-sublabel">{inactiveUsers} inactive</p>
                   </div>
-                  <div className="p-3 bg-green-100 rounded-lg">
-                    <svg
-                      className="w-8 h-8 text-green-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
+                  <div className="admin-stat-icon bg-emerald-50">
+                    <svg className="w-7 h-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-gray-600 text-sm font-medium mb-1">Verified</p>
-                    <p className="text-3xl font-bold text-blue-600">{verifiedUsers}</p>
-                    <p className="text-xs text-gray-500 mt-1">{unverifiedUsers} unverified</p>
+                    <p className="admin-stat-label">Verified</p>
+                    <p className="admin-stat-value text-blue-600">{verifiedUsers}</p>
+                    <p className="admin-stat-sublabel">{unverifiedUsers} unverified</p>
                   </div>
-                  <div className="p-3 bg-blue-100 rounded-lg">
-                    <svg
-                      className="w-8 h-8 text-blue-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                      />
+                  <div className="admin-stat-icon bg-blue-50">
+                    <svg className="w-7 h-7 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
                     </svg>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-                <div className="flex items-center justify-between">
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-gray-600 text-sm font-medium mb-1">Total Activity</p>
-                    <p className="text-3xl font-bold text-[#DA922B]">{totalRoutes + totalComments}</p>
-                    <p className="text-xs text-gray-500 mt-1">{totalRoutes} routes, {totalComments} comments</p>
+                    <p className="admin-stat-label">Total Activity</p>
+                    <p className="admin-stat-value text-amber-600">{totalRoutes + totalComments}</p>
+                    <p className="admin-stat-sublabel">{totalRoutes} routes, {totalComments} comments</p>
                   </div>
-                  <div className="p-3 bg-orange-100 rounded-lg">
-                    <svg
-                      className="w-8 h-8 text-orange-600"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                      />
+                  <div className="admin-stat-icon bg-amber-50">
+                    <svg className="w-7 h-7 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
                     </svg>
                   </div>
                 </div>
@@ -337,81 +289,40 @@ export default function AdminUsersPage() {
             </div>
 
             {/* Search and Filters */}
-            <div className="bg-white rounded-lg border border-[#1C4633]/20 p-4 mb-6 shadow-sm">
-              <div className="flex flex-col md:flex-row gap-4">
-                <div className="flex-1">
-              <input
-                type="text"
-                placeholder="Search by name, email, or user ID..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-              />
-            </div>
-                <div className="flex gap-2 flex-wrap">
-                  <button
-                onClick={() => setFilter('all')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  filter === 'all'
-                    ? 'bg-[#1C4633] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                All
-              </button>
-              <button
-                onClick={() => setFilter('active')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  filter === 'active'
-                    ? 'bg-[#1C4633] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Active
-              </button>
-              <button
-                onClick={() => setFilter('inactive')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  filter === 'inactive'
-                    ? 'bg-[#1C4633] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Inactive
-              </button>
-              <button
-                onClick={() => setFilter('verified')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  filter === 'verified'
-                    ? 'bg-[#1C4633] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Verified
-              </button>
-              <button
-                onClick={() => setFilter('unverified')}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  filter === 'unverified'
-                    ? 'bg-[#1C4633] text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                    Unverified
-                  </button>
+            <div className="admin-card p-5 mb-6">
+              <div className="flex flex-col lg:flex-row gap-4">
+                <div className="relative flex-1">
+                  <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search by name, email, or user ID..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="admin-search-input"
+                  />
+                </div>
+                <div className="admin-filter-tabs">
+                  <button onClick={() => setFilter('all')} className={`admin-filter-tab ${filter === 'all' ? 'active' : ''}`}>All</button>
+                  <button onClick={() => setFilter('active')} className={`admin-filter-tab ${filter === 'active' ? 'active' : ''}`}>Active</button>
+                  <button onClick={() => setFilter('inactive')} className={`admin-filter-tab ${filter === 'inactive' ? 'active' : ''}`}>Inactive</button>
+                  <button onClick={() => setFilter('verified')} className={`admin-filter-tab ${filter === 'verified' ? 'active' : ''}`}>Verified</button>
+                  <button onClick={() => setFilter('unverified')} className={`admin-filter-tab ${filter === 'unverified' ? 'active' : ''}`}>Unverified</button>
                 </div>
               </div>
             </div>
 
             {/* Results Count */}
-            <div className="mb-4 text-sm text-gray-600">
+            <div className="mb-4 text-sm text-gray-500 font-medium">
               Showing {filteredUsers.length} of {users.length} users
             </div>
 
             {/* Users Table */}
-            <div className="bg-white rounded-lg border border-[#1C4633]/20 shadow-sm overflow-hidden">
+            <div className="admin-card overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
+                <table className="admin-table">
               <thead className="bg-gray-50">
                 <tr>
                   <th 
@@ -571,7 +482,7 @@ export default function AdminUsersPage() {
               </div>
             </div>
           </div>
-        </div>
+        </main>
       </div>
 
       {/* User Detail Modal */}

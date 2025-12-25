@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Concurrent;
+using System.Linq;
 
 namespace RouteCraft.API.Controllers;
 
@@ -10,6 +12,12 @@ public class ConfigController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly ILogger<ConfigController> _logger;
     private readonly HttpClient _httpClient;
+
+    // In-memory cache for weather data (key: "lat_lon", value: { data, timestamp })
+    private static readonly ConcurrentDictionary<string, (string Data, DateTime Timestamp)> _weatherCache = new();
+    private static readonly object _cacheLock = new();
+    private const int CACHE_DURATION_MINUTES = 10;
+    private const double COORDINATE_ROUNDING = 0.01; // Round coordinates to ~1km for cache key
 
     public ConfigController(IConfiguration configuration, ILogger<ConfigController> logger, IHttpClientFactory httpClientFactory)
     {
@@ -187,6 +195,82 @@ public class ConfigController : ControllerBase
         {
             _logger.LogError(ex, "Error fetching place photo");
             return StatusCode(500, new { message = "An error occurred while fetching place photo", error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Get weather data from OpenWeatherMap API (proxy endpoint with caching)
+    /// </summary>
+    [HttpGet("weather")]
+    [AllowAnonymous]
+    public async Task<ActionResult<object>> GetWeather([FromQuery] double lat, [FromQuery] double lon)
+    {
+        try
+        {
+            var apiKey = _configuration["OpenWeatherMap:ApiKey"];
+            if (string.IsNullOrEmpty(apiKey))
+            {
+                _logger.LogWarning("OpenWeatherMap API Key not found in configuration");
+                return BadRequest(new { message = "OpenWeatherMap API Key not configured" });
+            }
+
+            // Round coordinates for cache key (to group nearby requests)
+            var roundedLat = Math.Round(lat / COORDINATE_ROUNDING) * COORDINATE_ROUNDING;
+            var roundedLon = Math.Round(lon / COORDINATE_ROUNDING) * COORDINATE_ROUNDING;
+            var cacheKey = $"{roundedLat:F2}_{roundedLon:F2}";
+
+            // Check cache
+            lock (_cacheLock)
+            {
+                if (_weatherCache.TryGetValue(cacheKey, out var cached))
+                {
+                    var cacheAge = DateTime.UtcNow - cached.Timestamp;
+                    if (cacheAge.TotalMinutes < CACHE_DURATION_MINUTES)
+                    {
+                        _logger.LogDebug("Returning cached weather data for {CacheKey}, age: {Age} minutes", cacheKey, cacheAge.TotalMinutes);
+                        return Content(cached.Data, "application/json");
+                    }
+                    else
+                    {
+                        // Remove expired cache entry
+                        _weatherCache.TryRemove(cacheKey, out _);
+                    }
+                }
+            }
+
+            // OpenWeatherMap Current Weather API
+            var url = $"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&units=metric&appid={apiKey}";
+
+            _logger.LogInformation("Fetching weather data from API for coordinates: {Lat}, {Lon}", lat, lon);
+
+            var response = await _httpClient.GetAsync(url);
+            var content = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("OpenWeatherMap API returned error: {StatusCode}, {Content}", response.StatusCode, content);
+                return StatusCode((int)response.StatusCode, new { message = "Error calling OpenWeatherMap API", details = content });
+            }
+
+            // Cache the result
+            lock (_cacheLock)
+            {
+                // Limit cache size to prevent memory issues (keep last 100 entries)
+                if (_weatherCache.Count >= 100)
+                {
+                    var oldestKey = _weatherCache.OrderBy(kvp => kvp.Value.Timestamp).First().Key;
+                    _weatherCache.TryRemove(oldestKey, out _);
+                }
+                _weatherCache[cacheKey] = (content, DateTime.UtcNow);
+            }
+
+            // Return the JSON response directly
+            return Content(content, "application/json");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching weather data");
+            return StatusCode(500, new { message = "An error occurred while fetching weather data", error = ex.Message });
         }
     }
 }

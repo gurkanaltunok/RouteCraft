@@ -162,12 +162,12 @@ export default function AdminRoutesPage() {
 
   if (authLoading || isLoading) {
     return (
-      <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
         <Header onSearch={() => {}} />
-        <div className="flex flex-1 overflow-hidden">
-          <AdminSidebar className="w-64 flex-shrink-0" />
-          <div className="flex-1 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633]"></div>
+        <div className="admin-layout">
+          <AdminSidebar />
+          <div className="admin-content flex items-center justify-center">
+            <div className="admin-spinner"></div>
           </div>
         </div>
       </div>
@@ -176,16 +176,22 @@ export default function AdminRoutesPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+      <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
         <Header onSearch={() => {}} />
-        <div className="flex flex-1 overflow-hidden">
-          <AdminSidebar className="w-64 flex-shrink-0" />
-          <div className="flex-1 flex items-center justify-center">
-            <div className="bg-white rounded-lg border border-red-200 p-6 max-w-md text-center">
-              <p className="text-red-800 mb-4">{error}</p>
+        <div className="admin-layout">
+          <AdminSidebar />
+          <div className="admin-content flex items-center justify-center">
+            <div className="admin-card p-8 max-w-md text-center">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
+                <svg className="w-8 h-8 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">Access Error</h3>
+              <p className="text-gray-600 mb-6">{error}</p>
               <button
                 onClick={() => router.push('/admin')}
-                className="px-4 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#2d5a47] transition-colors"
+                className="admin-btn admin-btn-primary"
               >
                 Back to Admin Panel
               </button>
@@ -197,204 +203,152 @@ export default function AdminRoutesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F4F2] flex flex-col">
+    <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
       <Header onSearch={() => {}} />
       
-      <div className="flex flex-1" style={{ minHeight: 'calc(100vh - 4rem)' }}>
-        <AdminSidebar className="w-64 flex-shrink-0" style={{ minHeight: 'calc(100vh - 4rem)' }} />
+      <div className="admin-layout">
+        <AdminSidebar />
         
-          <div className="flex-1">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Page Header */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <Link
-              href="/admin"
-              className="text-[#1C4633] hover:text-[#DA922B] transition-colors text-sm flex items-center gap-2 mb-2"
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-              Back to Admin Panel
-            </Link>
-            <h1 className="text-4xl font-bold text-[#1C4633]">Route Control</h1>
-            <p className="text-gray-600 mt-2">View and manage travel routes</p>
-          </div>
-        </div>
+        <main className="admin-content">
+          <div className="max-w-7xl mx-auto px-6 lg:px-8 py-8">
+            {/* Page Header */}
+            <div className="admin-page-header">
+              <h1 className="admin-page-title">Route Control</h1>
+              <p className="admin-page-subtitle">View and manage travel routes</p>
+            </div>
 
-        {/* Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
-          <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-600 text-sm font-medium mb-1">Total Routes</p>
-                <p className="text-3xl font-bold text-[#1C4633]">{routes.length}</p>
+            {/* Statistics */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="admin-stat-label">Total Routes</p>
+                    <p className="admin-stat-value text-[#1C4633]">{routes.length}</p>
+                    <p className="admin-stat-sublabel">All published routes</p>
+                  </div>
+                  <div className="admin-stat-icon bg-emerald-50">
+                    <svg className="w-7 h-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+                    </svg>
+                  </div>
+                </div>
               </div>
-              <div className="p-3 bg-green-100 rounded-lg">
-                <svg
-                  className="w-8 h-8 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+              
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="admin-stat-label">Trips</p>
+                    <p className="admin-stat-value text-blue-600">
+                      {routes.filter(r => r.type === 1).length}
+                    </p>
+                    <p className="admin-stat-sublabel">City & travel routes</p>
+                  </div>
+                  <div className="admin-stat-icon bg-blue-50">
+                    <svg className="w-7 h-7 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="admin-stat-label">Hiking Routes</p>
+                    <p className="admin-stat-value text-emerald-600">
+                      {routes.filter(r => r.type === 2).length}
+                    </p>
+                    <p className="admin-stat-sublabel">Nature & trails</p>
+                  </div>
+                  <div className="admin-stat-icon bg-emerald-50">
+                    <svg className="w-7 h-7 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-stat-card">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="admin-stat-label">Total Ratings</p>
+                    <p className="admin-stat-value text-amber-600">
+                      {routes.reduce((sum, route) => sum + route.totalRatings, 0)}
+                    </p>
+                    <p className="admin-stat-sublabel">User reviews</p>
+                  </div>
+                  <div className="admin-stat-icon bg-amber-50">
+                    <svg className="w-7 h-7 text-amber-500" viewBox="0 0 24 24" fill="currentColor">
+                      <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.007 5.404.433c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.433 2.082-5.006z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filters */}
+            <div className="admin-card p-5 mb-6">
+              <form onSubmit={handleSearch} className="flex flex-wrap gap-4">
+                <div className="relative flex-1 min-w-[200px]">
+                  <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                  </svg>
+                  <input
+                    type="text"
+                    placeholder="Search routes..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="admin-search-input"
                   />
-                </svg>
-              </div>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-600 text-sm font-medium mb-1">Trips</p>
-                <p className="text-3xl font-bold text-blue-600">
-                  {routes.filter(r => r.type === 1).length}
-                </p>
-              </div>
-              <div className="p-3 bg-blue-100 rounded-lg">
-                <svg
-                  className="w-8 h-8 text-blue-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+                </div>
+                <select
+                  value={typeFilter === null ? 'all' : typeFilter.toString()}
+                  onChange={(e) => setTypeFilter(e.target.value === 'all' ? null : parseInt(e.target.value))}
+                  className="admin-select"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                  />
-                </svg>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-600 text-sm font-medium mb-1">Hiking Routes</p>
-                <p className="text-3xl font-bold text-green-600">
-                  {routes.filter(r => r.type === 2).length}
-                </p>
-              </div>
-              <div className="p-3 bg-green-100 rounded-lg">
-                <svg
-                  className="w-8 h-8 text-green-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+                  <option value="all">All Types</option>
+                  <option value="1">Trips</option>
+                  <option value="2">Hiking</option>
+                </select>
+                <select
+                  value={difficultyFilter === null ? 'all' : difficultyFilter.toString()}
+                  onChange={(e) => setDifficultyFilter(e.target.value === 'all' ? null : parseInt(e.target.value))}
+                  className="admin-select"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-                  />
-                </svg>
-              </div>
+                  <option value="all">All Difficulties</option>
+                  <option value="1">Easy</option>
+                  <option value="2">Medium</option>
+                  <option value="3">Hard</option>
+                </select>
+                <button type="submit" className="admin-btn admin-btn-primary">
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                  </svg>
+                  Search
+                </button>
+                {(typeFilter !== null || difficultyFilter !== null || searchQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypeFilter(null);
+                      setDifficultyFilter(null);
+                      setSearchQuery('');
+                      loadRoutes();
+                    }}
+                    className="admin-btn admin-btn-ghost"
+                  >
+                    Clear
+                  </button>
+                )}
+              </form>
             </div>
-          </div>
 
-          <div className="bg-white rounded-lg border border-[#1C4633]/20 p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-600 text-sm font-medium mb-1">Total Ratings</p>
-                <p className="text-3xl font-bold text-[#DA922B]">
-                  {routes.reduce((sum, route) => sum + route.totalRatings, 0)}
-                </p>
-              </div>
-              <div className="p-3 bg-yellow-100 rounded-lg">
-                <svg
-                  className="w-8 h-8 text-yellow-600"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                  />
-                </svg>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white rounded-lg border border-[#1C4633]/20 p-4 mb-6 shadow-sm">
-          <form onSubmit={handleSearch} className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-[200px]">
-              <input
-                type="text"
-                placeholder="Search routes..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-              />
-            </div>
-            <select
-              value={typeFilter === null ? 'all' : typeFilter.toString()}
-              onChange={(e) => setTypeFilter(e.target.value === 'all' ? null : parseInt(e.target.value))}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-            >
-              <option value="all">All Types</option>
-              <option value="1">Trips</option>
-              <option value="2">Hiking</option>
-            </select>
-            <select
-              value={difficultyFilter === null ? 'all' : difficultyFilter.toString()}
-              onChange={(e) => setDifficultyFilter(e.target.value === 'all' ? null : parseInt(e.target.value))}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1C4633] focus:border-[#1C4633] outline-none"
-            >
-              <option value="all">All Difficulties</option>
-              <option value="1">Easy</option>
-              <option value="2">Medium</option>
-              <option value="3">Hard</option>
-            </select>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-[#1C4633] text-white rounded-lg hover:bg-[#2d5a47] transition-colors font-medium"
-            >
-              Search
-            </button>
-            {(typeFilter !== null || difficultyFilter !== null || searchQuery) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTypeFilter(null);
-                  setDifficultyFilter(null);
-                  setSearchQuery('');
-                  loadRoutes();
-                }}
-                className="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
-              >
-                Clear
-              </button>
-            )}
-          </form>
-        </div>
-
-        {/* Routes Table */}
-        <div className="bg-white rounded-lg border border-[#1C4633]/20 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+            {/* Routes Table */}
+            <div className="admin-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="admin-table">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -492,10 +446,10 @@ export default function AdminRoutesPage() {
                 )}
               </tbody>
             </table>
+              </div>
+            </div>
           </div>
-        </div>
-          </div>
-        </div>
+        </main>
       </div>
 
       <DeleteConfirmationModal

@@ -15,7 +15,7 @@ public interface IToxicBertApi
     /// <param name="request">Text to analyze</param>
     /// <param name="authorization">Bearer token for HuggingFace API</param>
     /// <returns>Array of toxicity labels with scores</returns>
-    [Post("/models/{modelName}")]
+    [Post("/hf-inference/models/{modelName}")]
     Task<List<List<ToxicBertResponse>>> AnalyzeToxicityAsync(
         [AliasAs("modelName")] string modelName,
         [Body] ToxicBertRequest request,

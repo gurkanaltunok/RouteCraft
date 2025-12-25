@@ -51,7 +51,7 @@ public class GetAllCommentsQueryHandler : IRequestHandler<GetAllCommentsQuery, L
                     AuthorEmail = comment.Author.Email,
                     CommentType = "TravelPlan",
                     RelatedEntityID = comment.TravelPlanID,
-                    RelatedEntityTitle = comment.TravelPlan.Title
+                    RelatedEntityTitle = comment.TravelPlan?.Title ?? "N/A (Deleted)"
                 });
             }
         }
@@ -88,7 +88,7 @@ public class GetAllCommentsQueryHandler : IRequestHandler<GetAllCommentsQuery, L
                     AuthorEmail = comment.Author.Email,
                     CommentType = "Group",
                     RelatedEntityID = comment.GroupID,
-                    RelatedEntityTitle = comment.Group.Name
+                    RelatedEntityTitle = comment.Group?.Name ?? "N/A (Deleted)"
                 });
             }
         }

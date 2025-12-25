@@ -37,7 +37,7 @@ const getImageUrl = (imageUrl?: string | null) => {
 };
 
 export default function GroupDetailPage() {
-  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user, isAdmin: isSiteAdmin } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
   const params = useParams();
@@ -465,8 +465,8 @@ export default function GroupDetailPage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="mb-6 flex gap-4 items-center">
-              {isAdmin && (
+            <div className="mb-6 flex gap-4 items-center flex-wrap">
+              {(isAdmin || isSiteAdmin) && (
                 <button
                   onClick={() => setShowAddMembersModal(true)}
                   className="px-6 py-3 bg-[#1C4633] text-white rounded-lg hover:bg-[#1C4633]/90 transition-all shadow-md hover:shadow-lg font-medium flex items-center gap-2"
@@ -477,6 +477,29 @@ export default function GroupDetailPage() {
                   Invite Members
                 </button>
               )}
+              
+              {/* Site Admin Badge & Delete */}
+              {isSiteAdmin && !isAdmin && (
+                <>
+                  <span className="px-3 py-2 bg-[#DA922B]/10 text-[#DA922B] text-sm font-medium rounded-lg flex items-center gap-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    Site Admin
+                  </span>
+                  <button
+                    onClick={() => setShowDeleteConfirmModal(true)}
+                    disabled={isDeleting}
+                    className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-md hover:shadow-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    {isDeleting ? 'Deleting...' : 'Delete Group'}
+                  </button>
+                </>
+              )}
+
               {isMember ? (
                 isAdmin ? (
                   <button
@@ -494,7 +517,7 @@ export default function GroupDetailPage() {
                     Leave Group
                   </button>
                 )
-              ) : (
+              ) : !isSiteAdmin && (
                 <button
                   onClick={handleJoinGroup}
                   className="px-6 py-3 bg-[#DA922B] text-white rounded-lg hover:bg-[#DA922B]/90 transition-all shadow-md hover:shadow-lg font-medium"
