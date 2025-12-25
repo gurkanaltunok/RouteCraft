@@ -3,12 +3,19 @@
 import React, { useState, useEffect } from 'react';
 import { commentsApi, TravelPlanCommentDto } from '@/lib/api/comments';
 import { useAuth } from '@/contexts/AuthContext';
+import { getRelativeTime, formatLocalDate } from '@/lib/utils/dateUtils';
 
 interface CommentBoxProps {
   travelPlanId: number;
   maxHeight?: string;
   showInput?: boolean;
 }
+
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
 
 export default function CommentBox({ 
   travelPlanId, 
@@ -111,23 +118,14 @@ export default function CommentBox({
     const now = new Date();
     const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-    if (diffInSeconds < 60) {
-      return 'Just now';
-    } else if (diffInSeconds < 3600) {
-      const minutes = Math.floor(diffInSeconds / 60);
-      return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
-    } else if (diffInSeconds < 86400) {
-      const hours = Math.floor(diffInSeconds / 3600);
-      return `${hours} hour${hours > 1 ? 's' : ''} ago`;
-    } else if (diffInSeconds < 604800) {
-      const days = Math.floor(diffInSeconds / 86400);
-      return `${days} day${days > 1 ? 's' : ''} ago`;
+    // Use relative time for recent comments, full date for older ones
+    if (diffInSeconds < 604800) { // Less than 7 days
+      return getRelativeTime(dateString);
     } else {
-      return date.toLocaleDateString('en-US', {
+      return formatLocalDate(dateString, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-        timeZone: 'Europe/Istanbul', // GMT+2
       });
     }
   };
@@ -190,8 +188,18 @@ export default function CommentBox({
               >
                 <div className="flex items-start justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-[#1e3a2e] rounded-full flex items-center justify-center text-white text-xs font-semibold">
-                      {comment.authorName?.[0]?.toUpperCase() || 'U'}
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold overflow-hidden ring-2 ring-white shadow-sm ${
+                      getImageUrl(comment.authorImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B] text-white'
+                    }`}>
+                      {getImageUrl(comment.authorImageUrl) ? (
+                        <img 
+                          src={getImageUrl(comment.authorImageUrl)!} 
+                          alt={comment.authorName || 'User'} 
+                          className="w-full h-full object-cover" 
+                        />
+                      ) : (
+                        comment.authorName?.[0]?.toUpperCase() || 'U'
+                      )}
                     </div>
                     <div>
                       <div className="font-semibold text-gray-800 text-sm">

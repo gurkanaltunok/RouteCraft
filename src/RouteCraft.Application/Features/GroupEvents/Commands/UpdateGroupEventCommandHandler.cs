@@ -75,6 +75,7 @@ public class UpdateGroupEventCommandHandler : IRequestHandler<UpdateGroupEventCo
             TravelPlanID = groupEvent.TravelPlanID,
             TravelPlanTitle = groupEvent.TravelPlan.Title,
             TravelPlanDescription = groupEvent.TravelPlan.Description,
+            TravelPlanCoverImageUrl = groupEvent.TravelPlan.CoverImageUrl,
             CurrentParticipants = participantCount,
             CreatedByUserId = groupEvent.CreatedByUserId,
             CreatedByUserName = groupEvent.CreatedByUser.UserName ?? string.Empty,

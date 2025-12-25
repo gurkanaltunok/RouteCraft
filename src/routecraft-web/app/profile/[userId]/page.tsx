@@ -8,6 +8,8 @@ import { chatApi } from '@/lib/api/chat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { travelPlansApi, TravelPlanDto } from '@/lib/api/travelPlans';
+import { formatMemberSince } from '@/lib/utils/dateUtils';
+import Image from 'next/image';
 import Header from '@/app/components/Header';
 import Sidebar from '@/app/components/Sidebar';
 import TravelPlanCard from '@/app/components/TravelPlanCard';
@@ -215,12 +217,18 @@ export default function ProfilePage() {
     return `${(meters / 1000).toFixed(1)}km`;
   };
 
+  const getImageUrl = (imageUrl?: string | null) => {
+    if (!imageUrl) return null;
+    if (imageUrl.startsWith('http')) return imageUrl;
+    return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+  };
+
   if (authLoading || isLoading) {
     return (
       <div className="min-h-screen bg-[#F4F4F2] flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#1C4633] mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading profile...</p>
+          <p className="text-gray-600">Loading...</p>
         </div>
       </div>
     );
@@ -263,22 +271,20 @@ export default function ProfilePage() {
             <div className="bg-white rounded-xl shadow-lg border border-[#1C4633]/20 p-8 mb-6">
               <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
                 {/* Avatar */}
-                <div className="w-32 h-32 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-4 ring-[#1C4633]/20">
-                  {profile.profileImageUrl ? (
+                <div className={`w-32 h-32 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-4 ring-[#1C4633]/20 ${
+                  getImageUrl(profile.profileImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                }`}>
+                  {getImageUrl(profile.profileImageUrl) ? (
                     <img
-                      src={profile.profileImageUrl}
+                      src={getImageUrl(profile.profileImageUrl)!}
                       alt={profile.userName}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        const fallback = e.currentTarget.nextElementSibling as HTMLElement;
-                        if (fallback) fallback.style.display = 'flex';
-                      }}
                     />
-                  ) : null}
-                  <span className={`text-4xl text-white font-bold ${profile.profileImageUrl ? 'hidden' : ''}`}>
-                    {profile.userName?.[0]?.toUpperCase() || 'U'}
-                  </span>
+                  ) : (
+                    <span className="text-4xl text-white font-bold">
+                      {profile.userName?.[0]?.toUpperCase() || 'U'}
+                    </span>
+                  )}
                 </div>
 
                 {/* User Info */}
@@ -286,8 +292,13 @@ export default function ProfilePage() {
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div>
                       <h1 className="text-3xl font-bold text-[#1C4633] mb-2">{profile.userName || 'Unknown User'}</h1>
-                      {profile.email && (
-                        <p className="text-gray-600 mb-3">{profile.email}</p>
+                      {profile.createdAt && (
+                        <p className="text-sm text-gray-500 mb-2 flex items-center gap-1">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                          Member since {formatMemberSince(profile.createdAt)}
+                        </p>
                       )}
                       {profile.bio ? (
                         <p className="text-gray-700 text-base leading-relaxed mb-4 max-w-2xl">{profile.bio}</p>
@@ -461,10 +472,12 @@ export default function ProfilePage() {
                             onClick={() => router.push(`/profile/${follow.followerId}`)}
                           >
                             <div className="flex items-center gap-4">
-                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                                {follow.followerImageUrl ? (
+                              <div className={`w-14 h-14 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20 ${
+                                getImageUrl(follow.followerImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                              }`}>
+                                {getImageUrl(follow.followerImageUrl) ? (
                                   <img
-                                    src={follow.followerImageUrl}
+                                    src={getImageUrl(follow.followerImageUrl)!}
                                     alt={follow.followerName}
                                     className="w-full h-full object-cover"
                                   />
@@ -513,10 +526,12 @@ export default function ProfilePage() {
                             onClick={() => router.push(`/profile/${follow.followingId}`)}
                           >
                             <div className="flex items-center gap-4">
-                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1C4633] to-[#DA922B] flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20">
-                                {follow.followingImageUrl ? (
+                              <div className={`w-14 h-14 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 ring-2 ring-[#1C4633]/20 ${
+                                getImageUrl(follow.followingImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                              }`}>
+                                {getImageUrl(follow.followingImageUrl) ? (
                                   <img
-                                    src={follow.followingImageUrl}
+                                    src={getImageUrl(follow.followingImageUrl)!}
                                     alt={follow.followingName}
                                     className="w-full h-full object-cover"
                                   />

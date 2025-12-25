@@ -8,6 +8,7 @@ import { adminApi, UserManagementDto } from '@/lib/api/admin';
 import Header from '@/app/components/Header';
 import AdminSidebar from '@/app/components/AdminSidebar';
 import { useToast } from '@/contexts/ToastContext';
+import { formatLocalDateTime, formatLocalDate } from '@/lib/utils/dateUtils';
 
 export default function AdminUsersPage() {
   const { isAuthenticated, isLoading: authLoading, isAdmin } = useAuth();
@@ -136,24 +137,12 @@ export default function AdminUsersPage() {
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Europe/Istanbul' // GMT+2
-    });
+    return formatLocalDateTime(dateString);
   };
 
   const formatDateShort = (dateString: string | null) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      timeZone: 'Europe/Istanbul' // GMT+2
-    });
+    return formatLocalDate(dateString);
   };
 
   const handleSort = (field: typeof sortBy) => {

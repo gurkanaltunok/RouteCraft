@@ -112,6 +112,7 @@ public class CreateTravelPlanCommentCommandHandler : IRequestHandler<CreateTrave
             AuthorID = comment.AuthorID,
             AuthorName = user.UserName,
             AuthorEmail = user.Email,
+            AuthorImageUrl = user.ProfileImageUrl,
             TravelPlanID = comment.TravelPlanID
         };
     }

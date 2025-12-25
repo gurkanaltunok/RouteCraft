@@ -60,6 +60,19 @@ public class UserService : IUserService
             user.NormalizedUserName = request.UserName.ToUpperInvariant();
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
+        {
+            var emailExists = await _userManager.FindByEmailAsync(request.Email);
+            if (emailExists != null && emailExists.Id != userId)
+            {
+                throw new InvalidOperationException("Email is already in use.");
+            }
+
+            user.Email = request.Email;
+            user.NormalizedEmail = request.Email.ToUpperInvariant();
+            user.EmailConfirmed = false; // Email değişince doğrulama sıfırlanır
+        }
+
         if (request.Bio != null)
         {
             user.Bio = request.Bio;

@@ -20,6 +20,7 @@ export interface UserGroupDto {
   userID: string;
   userName?: string | null;
   userEmail?: string | null;
+  profileImageUrl?: string | null;
   groupID: number;
   groupName?: string | null;
 }

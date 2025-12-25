@@ -1,3 +1,5 @@
+using RouteCraft.Domain.Enums;
+
 namespace RouteCraft.Domain.Entities;
 
 /// <summary>
@@ -21,6 +23,16 @@ public class GroupChat
     /// Chat kanalı açıklaması
     /// </summary>
     public string? Description { get; set; }
+    
+    /// <summary>
+    /// Chat türü (Announcement veya Discussion)
+    /// </summary>
+    public GroupChatType ChatType { get; set; } = GroupChatType.Discussion;
+    
+    /// <summary>
+    /// Sadece admin mesaj atabilir mi? (Announcement kanalları için true)
+    /// </summary>
+    public bool IsAdminOnly { get; set; } = false;
     
     /// <summary>
     /// Oluşturulma tarihi

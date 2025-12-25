@@ -20,7 +20,6 @@ export default function FavoritesPage() {
   const [isLoadingPlans, setIsLoadingPlans] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>({
-    location: '',
     minRating: 0,
     minDistance: null,
     maxDistance: null,
@@ -52,16 +51,6 @@ export default function FavoritesPage() {
         (plan) =>
           plan.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           plan.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    // Apply location filter
-    if (filters.location.trim()) {
-      const locationLower = filters.location.toLowerCase();
-      filtered = filtered.filter(
-        (plan) =>
-          plan.title.toLowerCase().includes(locationLower) ||
-          plan.description?.toLowerCase().includes(locationLower)
       );
     }
 
@@ -122,7 +111,6 @@ export default function FavoritesPage() {
 
   const handleResetFilters = () => {
     setFilters({
-      location: '',
       minRating: 0,
       minDistance: null,
       maxDistance: null,

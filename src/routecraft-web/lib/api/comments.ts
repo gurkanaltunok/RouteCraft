@@ -9,6 +9,7 @@ export interface TravelPlanCommentDto {
   authorID: string;
   authorName: string | null;
   authorEmail: string | null;
+  authorImageUrl?: string | null;
   travelPlanID: number;
 }
 

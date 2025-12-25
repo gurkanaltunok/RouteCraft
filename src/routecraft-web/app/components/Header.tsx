@@ -1,19 +1,37 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { userApi, UserProfile } from '@/lib/api/user';
 import NotificationBell from './NotificationBell';
 
 interface HeaderProps {
   onSearch?: (query: string) => void;
 }
 
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
+
 export default function Header({ onSearch }: HeaderProps) {
   const { isAuthenticated, user, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      userApi.getProfile()
+        .then(setProfile)
+        .catch(console.error);
+    } else {
+      setProfile(null);
+    }
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     logout();
@@ -50,10 +68,20 @@ export default function Header({ onSearch }: HeaderProps) {
             <NotificationBell />
             <Link
               href="/profile"
-              className="w-10 h-10 rounded-full bg-[#1C4633] flex items-center justify-center text-white font-semibold hover:bg-[#1C4633]/90 transition-colors cursor-pointer"
-              title={user?.email}
+              className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold hover:opacity-90 transition-all cursor-pointer overflow-hidden ring-2 ring-[#1C4633]/20 ${
+                getImageUrl(profile?.profileImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B] text-white'
+              }`}
+              title={profile?.userName || user?.email}
             >
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
+              {getImageUrl(profile?.profileImageUrl) ? (
+                <img 
+                  src={getImageUrl(profile?.profileImageUrl)!} 
+                  alt={profile?.userName || 'Profile'} 
+                  className="w-full h-full object-cover" 
+                />
+              ) : (
+                (profile?.userName?.[0] || user?.email?.charAt(0) || 'U').toUpperCase()
+              )}
             </Link>
             <button
               onClick={handleLogout}

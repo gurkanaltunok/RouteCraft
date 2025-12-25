@@ -20,7 +20,7 @@ export interface FollowStatusDto {
 export interface UserProfileSummaryDto {
   userId: string;
   userName: string;
-  email: string;
+  email?: string; // Email sadece kendi profilinde görüntülenir
   profileImageUrl?: string;
   bio?: string;
   followerCount: number;
@@ -28,6 +28,7 @@ export interface UserProfileSummaryDto {
   travelPlanCount: number;
   isFollowing: boolean;
   isFollowedBy: boolean;
+  createdAt: string;
 }
 
 export const followApi = {

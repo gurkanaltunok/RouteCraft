@@ -49,6 +49,12 @@ const routeTypeLabels: Record<number, string> = {
   2: 'Hiking',
 };
 
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
+
 function RouteDetailPageContent() {
   const params = useParams();
   const router = useRouter();
@@ -409,9 +415,21 @@ function RouteDetailPageContent() {
                       {waypoints.length} stops
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1C4633]/10 text-[#1C4633] rounded-full text-sm font-medium">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
+                      <div className={`w-5 h-5 rounded-full flex items-center justify-center overflow-hidden ring-1 ring-white shadow-sm ${
+                        getImageUrl(travelPlan.creatorImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+                      }`}>
+                        {getImageUrl(travelPlan.creatorImageUrl) ? (
+                          <img 
+                            src={getImageUrl(travelPlan.creatorImageUrl)!} 
+                            alt={travelPlan.creatorName} 
+                            className="w-full h-full object-cover" 
+                          />
+                        ) : (
+                          <span className="text-white text-[10px] font-bold">
+                            {travelPlan.creatorName?.[0]?.toUpperCase() || 'U'}
+                          </span>
+                        )}
+                      </div>
                       {travelPlan.creatorName}
                     </span>
                   </div>

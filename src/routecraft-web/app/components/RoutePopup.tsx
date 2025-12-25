@@ -31,6 +31,12 @@ const routeTypeLabels: Record<number, string> = {
   2: 'Yürüyüş',
 };
 
+const getImageUrl = (imageUrl?: string | null) => {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('http')) return imageUrl;
+  return `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007'}${imageUrl}`;
+};
+
 export default function RoutePopup({ travelPlan, onClose, onViewDetails, onEdit, onDelete, canEdit }: RoutePopupProps) {
   return (
     <div className="bg-white rounded-lg shadow-xl p-4 min-w-[280px] max-w-[320px]">
@@ -65,7 +71,15 @@ export default function RoutePopup({ travelPlan, onClose, onViewDetails, onEdit,
           </div>
         )}
         <div className="flex items-center text-gray-700">
-          <span className="mr-2">👤</span>
+          <div className={`w-5 h-5 rounded-full flex items-center justify-center overflow-hidden ring-1 ring-white shadow-sm mr-2 ${
+            getImageUrl(travelPlan.creatorImageUrl) ? 'bg-white' : 'bg-gradient-to-br from-[#1C4633] to-[#DA922B]'
+          }`}>
+            {getImageUrl(travelPlan.creatorImageUrl) ? (
+              <img src={getImageUrl(travelPlan.creatorImageUrl)!} alt={travelPlan.creatorName} className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-white text-[8px] font-bold">{travelPlan.creatorName?.[0]?.toUpperCase() || 'U'}</span>
+            )}
+          </div>
           <span>{travelPlan.creatorName}</span>
         </div>
       </div>

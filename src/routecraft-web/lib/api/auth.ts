@@ -47,6 +47,39 @@ export interface ResendVerificationCodeResponse {
   errors: string[];
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ForgotPasswordResponse {
+  success: boolean;
+  message: string;
+  errors: string[];
+}
+
+export interface VerifyResetCodeRequest {
+  email: string;
+  resetCode: string;
+}
+
+export interface VerifyResetCodeResponse {
+  success: boolean;
+  message: string;
+  errors: string[];
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  resetCode: string;
+  newPassword: string;
+}
+
+export interface ResetPasswordResponse {
+  success: boolean;
+  message: string;
+  errors: string[];
+}
+
 export interface UserEmailStatusResponse {
   email: string;
   emailVerified: boolean;
@@ -122,6 +155,18 @@ export const authApi = {
 
   getEmailStatus: async (): Promise<UserEmailStatusResponse> => {
     return apiClient.get<UserEmailStatusResponse>('/api/auth/email-status');
+  },
+
+  forgotPassword: async (request: ForgotPasswordRequest): Promise<ForgotPasswordResponse> => {
+    return apiClient.post<ForgotPasswordResponse>('/api/auth/forgot-password', request);
+  },
+
+  verifyResetCode: async (request: VerifyResetCodeRequest): Promise<VerifyResetCodeResponse> => {
+    return apiClient.post<VerifyResetCodeResponse>('/api/auth/verify-reset-code', request);
+  },
+
+  resetPassword: async (request: ResetPasswordRequest): Promise<ResetPasswordResponse> => {
+    return apiClient.post<ResetPasswordResponse>('/api/auth/reset-password', request);
   },
 
   logout: (): void => {

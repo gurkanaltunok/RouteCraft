@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using RouteCraft.Application.Common.Interfaces;
 using RouteCraft.Application.DTOs.Chat;
+using RouteCraft.Domain.Enums;
 
 namespace RouteCraft.Application.Features.Chat.Queries;
 
@@ -57,6 +58,9 @@ public class GetUserGroupChatsQueryHandler : IRequestHandler<GetUserGroupChatsQu
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
+            // Check if user is admin of the group
+            var isUserAdmin = groupChat.Group.CreatorId == request.UserId;
+
             result.Add(new GroupChatDto
             {
                 GroupChatID = groupChat.GroupChatID,
@@ -64,6 +68,9 @@ public class GetUserGroupChatsQueryHandler : IRequestHandler<GetUserGroupChatsQu
                 GroupName = groupChat.Group.Name,
                 Name = groupChat.Name,
                 Description = groupChat.Description,
+                ChatType = groupChat.ChatType == GroupChatType.Announcement ? "Announcement" : "Discussion",
+                IsAdminOnly = groupChat.IsAdminOnly,
+                IsUserAdmin = isUserAdmin,
                 CreatedAt = groupChat.CreatedAt,
                 ParticipantCount = participantCount,
                 UnreadCount = unreadCount,

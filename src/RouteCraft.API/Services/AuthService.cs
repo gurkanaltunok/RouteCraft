@@ -86,7 +86,8 @@ public class AuthService : IAuthService
             UserName = request.UserName,
             Email = request.Email,
             EmailConfirmed = false, // Email not confirmed yet
-            IsActive = true
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
         };
 
         var result = await _userManager.CreateAsync(user, request.Password);
@@ -264,6 +265,146 @@ public class AuthService : IAuthService
             Email = user.Email ?? string.Empty,
             EmailVerified = user.EmailConfirmed
         };
+    }
+
+    public async Task<ForgotPasswordResponse> ForgotPasswordAsync(ForgotPasswordRequest request)
+    {
+        var response = new ForgotPasswordResponse();
+
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user == null || !user.IsActive)
+        {
+            // For security reasons, don't reveal if email exists
+            response.Success = true;
+            response.Message = "If an account with this email exists, a password reset code has been sent.";
+            return response;
+        }
+
+        // Generate reset code
+        var resetCode = GenerateVerificationCode();
+        var codeExpiry = DateTime.UtcNow.AddMinutes(15);
+
+        // Store reset code in user (reusing email verification fields for password reset)
+        user.EmailVerificationCode = resetCode;
+        user.EmailVerificationCodeExpiry = codeExpiry;
+
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (updateResult.Succeeded)
+        {
+            var emailSent = await _emailService.SendPasswordResetCodeAsync(user.Email!, resetCode);
+            if (emailSent)
+            {
+                response.Success = true;
+                response.Message = "If an account with this email exists, a password reset code has been sent.";
+            }
+            else
+            {
+                response.Success = false;
+                response.Errors.Add("Failed to send password reset email. Please try again later.");
+                _logger?.LogWarning($"Failed to send password reset email to {user.Email}");
+            }
+        }
+        else
+        {
+            response.Success = false;
+            response.Errors.AddRange(updateResult.Errors.Select(e => e.Description));
+        }
+
+        return response;
+    }
+
+    public async Task<VerifyResetCodeResponse> VerifyResetCodeAsync(VerifyResetCodeRequest request)
+    {
+        var response = new VerifyResetCodeResponse();
+
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user == null)
+        {
+            response.Success = false;
+            response.Errors.Add("Invalid email or reset code.");
+            return response;
+        }
+
+        if (string.IsNullOrEmpty(user.EmailVerificationCode) || user.EmailVerificationCodeExpiry == null)
+        {
+            response.Success = false;
+            response.Errors.Add("No password reset request found. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCodeExpiry < DateTime.UtcNow)
+        {
+            response.Success = false;
+            response.Errors.Add("Reset code has expired. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCode != request.ResetCode)
+        {
+            response.Success = false;
+            response.Errors.Add("Invalid reset code.");
+            return response;
+        }
+
+        response.Success = true;
+        response.Message = "Reset code verified successfully.";
+        return response;
+    }
+
+    public async Task<ResetPasswordResponse> ResetPasswordAsync(ResetPasswordRequest request)
+    {
+        var response = new ResetPasswordResponse();
+
+        var user = await _userManager.FindByEmailAsync(request.Email);
+        if (user == null)
+        {
+            response.Success = false;
+            response.Errors.Add("Invalid email or reset code.");
+            return response;
+        }
+
+        if (string.IsNullOrEmpty(user.EmailVerificationCode) || user.EmailVerificationCodeExpiry == null)
+        {
+            response.Success = false;
+            response.Errors.Add("No password reset request found. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCodeExpiry < DateTime.UtcNow)
+        {
+            response.Success = false;
+            response.Errors.Add("Reset code has expired. Please request a new code.");
+            return response;
+        }
+
+        if (user.EmailVerificationCode != request.ResetCode)
+        {
+            response.Success = false;
+            response.Errors.Add("Invalid reset code.");
+            return response;
+        }
+
+        // Reset password
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var resetResult = await _userManager.ResetPasswordAsync(user, token, request.NewPassword);
+
+        if (resetResult.Succeeded)
+        {
+            // Clear the reset code
+            user.EmailVerificationCode = null;
+            user.EmailVerificationCodeExpiry = null;
+            await _userManager.UpdateAsync(user);
+
+            response.Success = true;
+            response.Message = "Password has been reset successfully. You can now login with your new password.";
+        }
+        else
+        {
+            response.Success = false;
+            response.Errors.AddRange(resetResult.Errors.Select(e => e.Description));
+        }
+
+        return response;
     }
 
     private string GenerateVerificationCode()

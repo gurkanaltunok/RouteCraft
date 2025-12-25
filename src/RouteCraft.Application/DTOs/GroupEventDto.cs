@@ -12,6 +12,7 @@ public class GroupEventDto
     public int TravelPlanID { get; set; }
     public string? TravelPlanTitle { get; set; }
     public string? TravelPlanDescription { get; set; }
+    public string? TravelPlanCoverImageUrl { get; set; }
     public int CurrentParticipants { get; set; }
     public string CreatedByUserId { get; set; } = string.Empty;
     public string CreatedByUserName { get; set; } = string.Empty;

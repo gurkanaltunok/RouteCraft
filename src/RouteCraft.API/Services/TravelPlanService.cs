@@ -178,18 +178,17 @@ public class TravelPlanService : ITravelPlanService
             throw new InvalidOperationException($"Creator with ID '{creatorId}' does not exist.");
         }
 
-        // Generate default cover image if not provided
+        // Cover image URL - only set if provided, otherwise leave as null
         // Note: Frontend sends cover image separately via upload endpoint, so request.CoverImageUrl is usually null/empty
-        string? coverImageUrl = request.CoverImageUrl;
-        if (string.IsNullOrWhiteSpace(coverImageUrl))
+        string? coverImageUrl = string.IsNullOrWhiteSpace(request.CoverImageUrl) ? null : request.CoverImageUrl;
+        
+        if (coverImageUrl != null)
         {
-            _logger.LogInformation("No cover image provided in request, generating default cover image with route path overlay.");
-            coverImageUrl = await GenerateDefaultCoverImageAsync(routePath, request.RoutePath);
-            _logger.LogInformation("Generated default cover image URL: {CoverImageUrl}", coverImageUrl);
+            _logger.LogInformation("Using provided cover image URL from request: {CoverImageUrl}", coverImageUrl);
         }
         else
         {
-            _logger.LogInformation("Using provided cover image URL from request: {CoverImageUrl}", coverImageUrl);
+            _logger.LogInformation("No cover image provided in request. CoverImageUrl will be set to null.");
         }
 
         var travelPlan = new TravelPlan
@@ -492,6 +491,7 @@ public class TravelPlanService : ITravelPlanService
             TotalRatings = tp.TotalRatings,
             CreatorId = tp.CreatorId,
             CreatorName = tp.Creator?.UserName ?? string.Empty,
+            CreatorImageUrl = tp.Creator?.ProfileImageUrl,
             RoutePath = routePath,
             Stops = stops,
             CoverImageUrl = tp.CoverImageUrl,

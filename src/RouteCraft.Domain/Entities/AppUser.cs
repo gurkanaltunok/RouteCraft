@@ -9,6 +9,7 @@ public class AppUser : IdentityUser
     public string? Bio { get; set; }
     public DateTime? CommentCooldownUntil { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     
     // Email Verification
     public string? EmailVerificationCode { get; set; }

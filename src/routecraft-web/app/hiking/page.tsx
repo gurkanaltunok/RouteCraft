@@ -19,7 +19,6 @@ export default function HikingPage() {
   const [isLoadingPlans, setIsLoadingPlans] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<FilterState>({
-    location: '',
     minRating: 0,
     minDistance: null,
     maxDistance: null,
@@ -51,16 +50,6 @@ export default function HikingPage() {
         (plan) =>
           plan.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           plan.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    // Apply location filter (search in title/description for now)
-    if (filters.location.trim()) {
-      const locationLower = filters.location.toLowerCase();
-      filtered = filtered.filter(
-        (plan) =>
-          plan.title.toLowerCase().includes(locationLower) ||
-          plan.description?.toLowerCase().includes(locationLower)
       );
     }
 
@@ -115,7 +104,6 @@ export default function HikingPage() {
 
   const handleResetFilters = () => {
     setFilters({
-      location: '',
       minRating: 0,
       minDistance: null,
       maxDistance: null,

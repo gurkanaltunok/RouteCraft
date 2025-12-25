@@ -50,7 +50,7 @@ public class UserProfileSummaryDto
     public string UserName { get; set; } = string.Empty;
     
     [JsonPropertyName("email")]
-    public string Email { get; set; } = string.Empty;
+    public string? Email { get; set; }
     
     [JsonPropertyName("profileImageUrl")]
     public string? ProfileImageUrl { get; set; }
@@ -72,5 +72,8 @@ public class UserProfileSummaryDto
     
     [JsonPropertyName("isFollowedBy")]
     public bool IsFollowedBy { get; set; }
+    
+    [JsonPropertyName("createdAt")]
+    public DateTime CreatedAt { get; set; }
 }
 

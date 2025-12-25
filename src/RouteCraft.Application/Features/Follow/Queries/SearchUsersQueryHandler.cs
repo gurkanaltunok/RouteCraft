@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using RouteCraft.Application.Common.Interfaces;
@@ -42,9 +43,23 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
             .ToListAsync(cancellationToken);
         _logger.LogInformation("Sample active users: {Users}", string.Join(", ", allActiveUsers.Select(u => $"{u.UserName} ({u.Email})")));
 
+        // Get admin user IDs to exclude them from search results
+        var adminUserIds = new List<string>();
+        var adminRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin", cancellationToken);
+        
+        if (adminRole != null)
+        {
+            adminUserIds = await _context.Set<IdentityUserRole<string>>()
+                .Where(ur => ur.RoleId == adminRole.Id)
+                .Select(ur => ur.UserId)
+                .ToListAsync(cancellationToken);
+        }
+
         // Try multiple search approaches for better compatibility
+        // Exclude admin users from search results
         var users = await _context.Users
             .Where(u => u.IsActive && 
+                   !adminUserIds.Contains(u.Id) &&
                    ((u.UserName != null && (u.UserName.Contains(searchTerm) || u.UserName.ToLower().Contains(searchTerm.ToLower()))) ||
                     (u.Email != null && (u.Email.Contains(searchTerm) || u.Email.ToLower().Contains(searchTerm.ToLower())))))
             .OrderBy(u => u.UserName)
@@ -100,19 +115,20 @@ public class SearchUsersQueryHandler : IRequestHandler<SearchUsersQuery, List<Us
             }
         }
 
-        // Map to DTOs
+        // Map to DTOs - Email arama sonuçlarında gösterilmiyor (gizlilik)
         var result = users.Select(u => new UserProfileSummaryDto
         {
             UserId = u.Id,
             UserName = u.UserName ?? "",
-            Email = u.Email ?? "",
+            Email = null, // Email başka kullanıcılara gösterilmez
             ProfileImageUrl = u.ProfileImageUrl,
             Bio = u.Bio,
             FollowerCount = followerCounts.FirstOrDefault(fc => fc.UserId == u.Id)?.Count ?? 0,
             FollowingCount = followingCounts.FirstOrDefault(fc => fc.UserId == u.Id)?.Count ?? 0,
             TravelPlanCount = travelPlanCounts.FirstOrDefault(tc => tc.UserId == u.Id)?.Count ?? 0,
             IsFollowing = isFollowingMap.ContainsKey(u.Id) && isFollowingMap[u.Id],
-            IsFollowedBy = isFollowedByMap.ContainsKey(u.Id) && isFollowedByMap[u.Id]
+            IsFollowedBy = isFollowedByMap.ContainsKey(u.Id) && isFollowedByMap[u.Id],
+            CreatedAt = u.CreatedAt
         }).ToList();
 
         return result;

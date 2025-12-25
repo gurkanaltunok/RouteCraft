@@ -3,7 +3,6 @@
 import { useState } from 'react';
 
 export interface FilterState {
-  location: string;
   minRating: number;
   minDistance: number | null;
   maxDistance: number | null;
@@ -38,7 +37,6 @@ export default function RouteFilter({ filters, onFiltersChange, onReset, isExpan
   };
 
   const hasActiveFilters = 
-    filters.location.trim() !== '' ||
     filters.minRating > 0 ||
     filters.minDistance !== null ||
     filters.maxDistance !== null ||
@@ -88,85 +86,119 @@ export default function RouteFilter({ filters, onFiltersChange, onReset, isExpan
 
       {/* Filter Content */}
       {isExpanded && (
-        <div className="px-4 pb-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Location Filter */}
-          <div>
-            <label className="block text-sm font-medium text-[#1C4633] mb-2">
-              Location
-            </label>
-            <input
-              type="text"
-              value={filters.location}
-              onChange={(e) => handleChange('location', e.target.value)}
-              placeholder="Search location..."
-              className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 placeholder-gray-400"
-            />
-          </div>
-
-          {/* Rating Filter */}
-          <div>
-            <label className="block text-sm font-medium text-[#1C4633] mb-2">
-              Min Rating
-            </label>
-            <select
-              value={filters.minRating}
-              onChange={(e) => handleChange('minRating', parseInt(e.target.value))}
-              className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 bg-white"
-            >
-              <option value={0}>Any Rating</option>
-              <option value={1}>1+ Stars</option>
-              <option value={2}>2+ Stars</option>
-              <option value={3}>3+ Stars</option>
-              <option value={4}>4+ Stars</option>
-              <option value={5}>5 Stars</option>
-            </select>
-          </div>
-
-          {/* Distance Filter */}
-          <div>
-            <label className="block text-sm font-medium text-[#1C4633] mb-2">
-              Distance (km)
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                value={filters.minDistance || ''}
-                onChange={(e) => handleChange('minDistance', e.target.value ? parseFloat(e.target.value) : null)}
-                placeholder="Min"
-                min="0"
-                step="0.1"
-                className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 placeholder-gray-400"
-              />
-              <span className="text-gray-500">-</span>
-              <input
-                type="number"
-                value={filters.maxDistance || ''}
-                onChange={(e) => handleChange('maxDistance', e.target.value ? parseFloat(e.target.value) : null)}
-                placeholder="Max"
-                min="0"
-                step="0.1"
-                className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 placeholder-gray-400"
-              />
+        <div className="px-4 pb-4 pt-3 border-t border-gray-100">
+          <div className="flex flex-wrap items-end gap-5">
+            {/* Difficulty Filter - Modern Button Group */}
+            <div className="flex-1 min-w-[220px]">
+              <label className="block text-sm font-semibold text-[#1C4633] mb-2">
+                Difficulty
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { value: null, label: 'All', color: 'gray' },
+                  { value: 1, label: 'Easy', color: '#10B981' },
+                  { value: 2, label: 'Medium', color: '#FCD34D' },
+                  { value: 3, label: 'Hard', color: '#EF4444' },
+                ].map((option) => {
+                  const isSelected = filters.difficulty === option.value;
+                  return (
+                    <button
+                      key={option.value === null ? 'all' : option.value}
+                      type="button"
+                      onClick={() => handleChange('difficulty', option.value)}
+                      className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 text-sm ${
+                        isSelected
+                          ? option.value === null
+                            ? 'bg-[#1C4633] text-white shadow-md'
+                            : 'text-white shadow-md'
+                          : 'bg-white border-2 border-gray-200 text-gray-700 hover:border-[#1C4633]/30 hover:bg-[#1C4633]/5'
+                      }`}
+                      style={
+                        isSelected && option.value !== null
+                          ? { backgroundColor: option.color }
+                          : {}
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Difficulty Filter */}
-          <div>
-            <label className="block text-sm font-medium text-[#1C4633] mb-2">
-              Difficulty
-            </label>
-            <select
-              value={filters.difficulty || ''}
-              onChange={(e) => handleChange('difficulty', e.target.value ? parseInt(e.target.value) : null)}
-              className="w-full px-3 py-2 border border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 bg-white"
-            >
-              <option value="">Any Difficulty</option>
-              <option value={1}>Easy</option>
-              <option value={2}>Medium</option>
-              <option value={3}>Hard</option>
-            </select>
-          </div>
+            {/* Rating Filter - Star Selection */}
+            <div className="flex-1 min-w-[220px]">
+              <label className="block text-sm font-semibold text-[#1C4633] mb-2">
+                Min Rating
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 bg-white border-2 border-[#1C4633]/30 rounded-lg p-1.5">
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <button
+                      key={rating}
+                      type="button"
+                      onClick={() => handleChange('minRating', rating === filters.minRating ? 0 : rating)}
+                      className="focus:outline-none transition-transform hover:scale-110"
+                      aria-label={`${rating} star${rating > 1 ? 's' : ''}`}
+                    >
+                      <svg
+                        className={`w-7 h-7 ${
+                          rating <= filters.minRating
+                            ? 'text-yellow-400'
+                            : 'text-gray-300'
+                        } transition-colors`}
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+                {filters.minRating > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleChange('minRating', 0)}
+                    className="text-sm text-gray-500 hover:text-[#1C4633] transition-colors px-2 py-1"
+                    aria-label="Clear rating filter"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Distance Filter */}
+            <div className="flex-1 min-w-[220px]">
+              <label className="block text-sm font-semibold text-[#1C4633] mb-2">
+                Distance (km)
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex-1 relative">
+                  <input
+                    type="number"
+                    value={filters.minDistance || ''}
+                    onChange={(e) => handleChange('minDistance', e.target.value ? parseFloat(e.target.value) : null)}
+                    placeholder="Min"
+                    min="0"
+                    step="0.1"
+                    className="w-full px-3 py-2.5 border-2 border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 placeholder-gray-400 transition-all hover:border-[#1C4633]/50 text-base"
+                  />
+                </div>
+                <span className="text-gray-500 font-medium text-sm">to</span>
+                <div className="flex-1 relative">
+                  <input
+                    type="number"
+                    value={filters.maxDistance || ''}
+                    onChange={(e) => handleChange('maxDistance', e.target.value ? parseFloat(e.target.value) : null)}
+                    placeholder="Max"
+                    min="0"
+                    step="0.1"
+                    className="w-full px-3 py-2.5 border-2 border-[#1C4633]/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1C4633]/20 focus:border-[#1C4633] text-gray-900 placeholder-gray-400 transition-all hover:border-[#1C4633]/50 text-base"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

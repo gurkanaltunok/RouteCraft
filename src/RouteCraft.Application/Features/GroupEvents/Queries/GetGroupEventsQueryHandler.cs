@@ -51,6 +51,7 @@ public class GetGroupEventsQueryHandler : IRequestHandler<GetGroupEventsQuery, L
             TravelPlanID = ge.TravelPlanID,
             TravelPlanTitle = ge.TravelPlan?.Title,
             TravelPlanDescription = ge.TravelPlan?.Description,
+            TravelPlanCoverImageUrl = ge.TravelPlan?.CoverImageUrl,
             CurrentParticipants = ge.Participants.Count(p => !p.IsDeleted),
             CreatedByUserId = ge.CreatedByUserId,
             CreatedByUserName = ge.CreatedByUser.UserName ?? string.Empty,

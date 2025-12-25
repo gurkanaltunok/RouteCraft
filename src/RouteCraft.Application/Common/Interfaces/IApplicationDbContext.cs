@@ -33,6 +33,12 @@ public interface IApplicationDbContext
     
     // Identity User tablosu (Auth sisteminden geldi)
     DbSet<AppUser> Users { get; }
+    
+    // Identity Role tablosu (for admin filtering)
+    DbSet<Role> Roles { get; }
+    
+    // Generic Set method for accessing Identity tables
+    DbSet<TEntity> Set<TEntity>() where TEntity : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
