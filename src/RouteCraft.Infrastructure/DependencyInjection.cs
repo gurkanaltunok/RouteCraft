@@ -112,19 +112,9 @@ public static class DependencyInjection
         services.AddRefitClient<IMapboxApi>()
             .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://api.mapbox.com"); });
             
-        // Google Translation API (preferred)
+        // Google Translation API
         services.AddRefitClient<IGoogleTranslatorApi>()
             .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://translation.googleapis.com"); c.Timeout = TimeSpan.FromSeconds(30); });
-
-        // Azure Translator API (fallback)
-        services.AddRefitClient<IAzureTranslatorApi>()
-            .ConfigureHttpClient(c => 
-            { 
-                var endpoint = configuration["AzureTranslator:Endpoint"] ?? "https://api.cognitive.microsofttranslator.com";
-                // Remove trailing slash if present to avoid double slashes with Refit routes
-                endpoint = endpoint.TrimEnd('/');
-                c.BaseAddress = new Uri(endpoint);
-            });
 
         services.AddRefitClient<IToxicBertApi>()
             .ConfigureHttpClient(c => { c.BaseAddress = new Uri("https://router.huggingface.co"); c.Timeout = TimeSpan.FromSeconds(60); });

@@ -387,7 +387,7 @@ function CreateRoutePageContent() {
           params.append('radius', '50000');
         }
         
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5007';
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'https://routecraft.duckdns.org';
         const url = `${backendUrl}/api/config/search-places?${params.toString()}`;
         
         const response = await fetch(url);

@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Refit;
-using RouteCraft.Application.Common.Interfaces.ExternalServices.Azure.Models;
 using RouteCraft.Application.Common.Interfaces.ExternalServices.Google.Models;
 using RouteCraft.Application.Common.Interfaces.ExternalServices.HuggingFace.Models;
 using RouteCraft.Application.Common.Interfaces.Services;
@@ -12,19 +11,16 @@ namespace RouteCraft.Infrastructure.Services.AI;
 /// <summary>
 /// Implementation of toxicity analysis service
 /// Supports English and Turkish languages with automatic translation
-/// Uses Google Translation API (fallback to Azure Translator if Google fails)
+/// Uses Google Translation API
 /// </summary>
 public class ToxicityService : IToxicityService
 {
     private readonly IGoogleTranslatorApi? _googleTranslatorApi;
-    private readonly IAzureTranslatorApi? _azureTranslatorApi;
     private readonly IToxicBertApi _toxicBertApi;
     private readonly IConfiguration _configuration;
     private readonly ILogger<ToxicityService> _logger;
     
     private readonly string? _googleApiKey;
-    private readonly string? _azureSubscriptionKey;
-    private readonly string? _azureRegion;
     private readonly string _huggingFaceToken;
     
     private const float ToxicityThreshold = 0.5f; // Above this = Pending, below = Approved
@@ -32,25 +28,21 @@ public class ToxicityService : IToxicityService
 
     public ToxicityService(
         IGoogleTranslatorApi? googleTranslatorApi,
-        IAzureTranslatorApi? azureTranslatorApi,
         IToxicBertApi toxicBertApi,
         IConfiguration configuration,
         ILogger<ToxicityService> logger)
     {
         _googleTranslatorApi = googleTranslatorApi;
-        _azureTranslatorApi = azureTranslatorApi;
         _toxicBertApi = toxicBertApi;
         _configuration = configuration;
         _logger = logger;
         
         _googleApiKey = _configuration["GooglePlaces:ApiKey"];
-        _azureSubscriptionKey = _configuration["AzureTranslator:SubscriptionKey"];
-        _azureRegion = _configuration["AzureTranslator:Region"];
         _huggingFaceToken = _configuration["HuggingFace:ApiToken"] 
             ?? throw new InvalidOperationException("HuggingFace API Token is not configured");
         
-        _logger.LogInformation("ToxicityService initialized. Google API: {HasGoogle}, Azure: {HasAzure}, Has HuggingFace Token: {HasToken}", 
-            !string.IsNullOrEmpty(_googleApiKey), !string.IsNullOrEmpty(_azureSubscriptionKey), !string.IsNullOrEmpty(_huggingFaceToken));
+        _logger.LogInformation("ToxicityService initialized. Google API: {HasGoogle}, Has HuggingFace Token: {HasToken}", 
+            !string.IsNullOrEmpty(_googleApiKey), !string.IsNullOrEmpty(_huggingFaceToken));
     }
 
     public async Task<ToxicityAnalysisResult> AnalyzeTextAsync(
@@ -145,13 +137,13 @@ public class ToxicityService : IToxicityService
     /// Turkish comments → English translation
     /// English comments → No translation (used as-is)
     /// Other languages → English translation
-    /// Uses Google Translation API first, falls back to Azure Translator if Google fails
+    /// Uses Google Translation API
     /// </summary>
     private async Task<TranslationResult> DetectAndTranslateIfNeededAsync(
         string text, 
         CancellationToken cancellationToken)
     {
-        // Try Google Translation API first
+        // Try Google Translation API
         if (_googleTranslatorApi != null && !string.IsNullOrEmpty(_googleApiKey))
         {
             try
@@ -199,94 +191,31 @@ public class ToxicityService : IToxicityService
             }
             catch (Refit.ApiException apiEx)
             {
-                _logger.LogWarning(apiEx, "Google Translation API failed. StatusCode: {StatusCode}, Content: {Content}. Falling back to Azure Translator.", 
-                    apiEx.StatusCode, apiEx.Content);
-                // Fall through to Azure Translator
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error calling Google Translation API: {Message}. Falling back to Azure Translator.", ex.Message);
-                // Fall through to Azure Translator
-            }
-        }
-
-        // Fallback to Azure Translator
-        if (_azureTranslatorApi != null && !string.IsNullOrEmpty(_azureSubscriptionKey) && !string.IsNullOrEmpty(_azureRegion))
-        {
-            try
-            {
-                var requestBody = new List<AzureTranslatorRequest>
-                {
-                    new AzureTranslatorRequest { Text = text }
-                };
-
-                _logger.LogInformation("Calling Azure Translator API for language detection and translation...");
-                var response = await _azureTranslatorApi.TranslateAsync(
-                    apiVersion: "3.0",
-                    to: TargetLanguage,
-                    request: requestBody,
-                    subscriptionKey: _azureSubscriptionKey,
-                    region: _azureRegion,
-                    cancellationToken: cancellationToken);
-
-                if (response == null || response.Count == 0)
-                {
-                    _logger.LogWarning("Azure Translator returned empty response");
-                    return new TranslationResult { Success = false, Error = "Empty translation response" };
-                }
-
-                var translationResponse = response[0];
-                var detectedLanguage = translationResponse.DetectedLanguage?.Language?.ToLower() ?? "unknown";
-                var translatedText = translationResponse.Translations.FirstOrDefault()?.Text ?? text;
-                
-                var wasTranslated = detectedLanguage != "en";
-
-                if (wasTranslated)
-                {
-                    _logger.LogInformation("✅ Azure Translation: Language detected: {Language} (not English). Text translated to English.", detectedLanguage);
-                }
-                else
-                {
-                    _logger.LogInformation("✅ Azure Translation: Language detected: English. Using original text without translation.");
-                    translatedText = text;
-                }
-
-                return new TranslationResult
-                {
-                    Success = true,
-                    TranslatedText = translatedText,
-                    DetectedLanguage = detectedLanguage,
-                    WasTranslated = wasTranslated
-                };
-            }
-            catch (Refit.ApiException apiEx)
-            {
-                _logger.LogError(apiEx, "❌ Azure Translator API Exception. StatusCode: {StatusCode}, Content: {Content}", 
+                _logger.LogError(apiEx, "Google Translation API failed. StatusCode: {StatusCode}, Content: {Content}", 
                     apiEx.StatusCode, apiEx.Content);
                 return new TranslationResult 
                 { 
                     Success = false, 
-                    Error = $"Azure Translator API error: {apiEx.StatusCode} - {apiEx.Content}" 
+                    Error = $"Google Translation API error: {apiEx.StatusCode} - {apiEx.Content}" 
                 };
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error calling Azure Translator API. Exception type: {Type}, Message: {Message}", 
-                    ex.GetType().Name, ex.Message);
+                _logger.LogError(ex, "Error calling Google Translation API: {Message}", ex.Message);
                 return new TranslationResult 
                 { 
                     Success = false, 
-                    Error = ex.Message 
+                    Error = $"Google Translation API error: {ex.Message}" 
                 };
             }
         }
 
         // No translation service available
-        _logger.LogError("No translation service available. Google and Azure Translator are both unavailable.");
+        _logger.LogError("No translation service available. Google Translation API is not configured.");
         return new TranslationResult 
         { 
             Success = false, 
-            Error = "No translation service available. Please configure Google Translation API or Azure Translator." 
+            Error = "No translation service available. Please configure Google Translation API." 
         };
     }
 
