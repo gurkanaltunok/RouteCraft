@@ -20,6 +20,7 @@ using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
+
 // Add services to the container.
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -84,39 +85,14 @@ builder.Services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOpt
 // CORS Configuration
 builder.Services.AddCors(options =>
 {
-    var allowedOrigins = new List<string>
-    {
-        "http://localhost:3000",
-        "http://localhost:3001"
-    };
-    
-    // Azure deployment için environment variable'dan al
-    var frontendUrl = builder.Configuration["FrontendUrl"];
-    if (!string.IsNullOrEmpty(frontendUrl))
-    {
-        allowedOrigins.Add(frontendUrl);
-    }
-    
-    // Production'da Azure Static Web Apps URL'i ekle (opsiyonel)
-    if (builder.Environment.IsProduction())
-    {
-        // Bu değer Azure App Service Configuration'dan da gelebilir
-        var azureFrontendUrl = builder.Configuration["AzureFrontendUrl"];
-        if (!string.IsNullOrEmpty(azureFrontendUrl))
+    options.AddPolicy("AmplifyPolicy",
+        policy =>
         {
-            allowedOrigins.Add(azureFrontendUrl);
-        }
-    }
-    
-    options.AddPolicy("AllowFrontend", policy =>
-    {
-        policy.WithOrigins(allowedOrigins.ToArray())
-              .AllowAnyHeader() // This includes Authorization header
-              .AllowAnyMethod()
-              .AllowCredentials()
-              .WithExposedHeaders("*") // Expose all headers
-              .SetPreflightMaxAge(TimeSpan.FromHours(1)); // Cache preflight for 1 hour
-    });
+            policy.WithOrigins("https://main.db70jchzzqknt.amplifyapp.com") // Sadece senin frontend adresin
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials(); // Bu satır çok kritik!
+        });
 });
 
 // Add MediatR
@@ -134,6 +110,7 @@ builder.Services.AddScoped<RouteCraft.Application.Common.Interfaces.IEmailServic
 
 // Add HttpClient for external API calls
 builder.Services.AddHttpClient();
+
 
 var app = builder.Build();
 
@@ -160,8 +137,10 @@ app.UseStaticFiles(new StaticFileOptions
     RequestPath = ""
 });
 
-app.UseCors("AllowFrontend");
-
+// 2. CORS Middleware'ini aktif et
+// ÖNEMLİ: UseRouting'den SONRA, UseAuthorization'dan ÖNCE gelmeli
+app.UseRouting();
+app.UseCors("AmplifyPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 
