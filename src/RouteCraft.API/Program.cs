@@ -83,16 +83,20 @@ builder.Services.Configure<Microsoft.AspNetCore.Authentication.AuthenticationOpt
 });
 
 // CORS Configuration
+// CORS politikasını tanımlayın
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AmplifyPolicy",
-        policy =>
-        {
-            policy.WithOrigins("https://main.db70jchzzqknt.amplifyapp.com") // Sadece senin frontend adresin
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials(); // Bu satır çok kritik!
-        });
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.WithOrigins(
+                "https://routecraft.com.tr", 
+                "https://www.routecraft.com.tr",
+                "https://routecraft.duckdns.org" // Eski adresiniz de kalsın
+            )
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials();
+    });
 });
 
 // Add MediatR
@@ -140,7 +144,7 @@ app.UseStaticFiles(new StaticFileOptions
 // 2. CORS Middleware'ini aktif et
 // ÖNEMLİ: UseRouting'den SONRA, UseAuthorization'dan ÖNCE gelmeli
 app.UseRouting();
-app.UseCors("AmplifyPolicy");
+app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 
