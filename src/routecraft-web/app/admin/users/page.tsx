@@ -67,7 +67,6 @@ export default function AdminUsersPage() {
     }
   };
 
-    // removed misplaced else if (filter === 'active') ... block
   const filterAndSortUsers = () => {
     let filtered = [...users];
 
@@ -82,7 +81,11 @@ export default function AdminUsersPage() {
     }
 
     // Apply status filters
-    if (filter === 'verified') {
+    if (filter === 'active') {
+      filtered = filtered.filter(user => user.isActive);
+    } else if (filter === 'inactive') {
+      filtered = filtered.filter(user => !user.isActive);
+    } else if (filter === 'verified') {
       filtered = filtered.filter(user => user.emailConfirmed);
     } else if (filter === 'unverified') {
       filtered = filtered.filter(user => !user.emailConfirmed);
