@@ -3,15 +3,11 @@
 const nextConfig = {
   transpilePackages: ['react-map-gl', 'mapbox-gl'],
   
-  // Amplify genellikle kendi build sürecini yönetir, standalone olması sorun yaratmaz 
-  // ama zorunlu da değildir.
-  output: process.env.NODE_ENV === 'production' ? 'standalone' : undefined,
+  // Standalone ayarını Amplify için kaldırdık, çünkü Amplify standart yapıyı tercih eder.
+  // output: 'standalone', 
 
-  env: {
-    // BURAYI DÜZELTTİK: Fallback artık API adresini gösteriyor
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://api.routecraft.com.tr',
-    NEXT_PUBLIC_MAPBOX_TOKEN: process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
-  },
+  // env bloğunu kaldırdık. 
+  // Next.js build sırasında NEXT_PUBLIC_ değişkenlerini otomatik olarak içine gömer.
 
   typescript: {
     ignoreBuildErrors: true,
@@ -20,8 +16,6 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   images: {
-    // Eğer backend'den gelen resimleri (profil resmi vb.) domain üzerinden 
-    // çekiyorsanız bu ayar hata almanızı önler.
     unoptimized: true,
   },
 };
