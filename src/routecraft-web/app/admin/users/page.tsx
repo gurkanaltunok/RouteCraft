@@ -67,10 +67,7 @@ export default function AdminUsersPage() {
     }
   };
 
-    else if (filter === 'active') {
-      filtered = filtered.filter(user => user.isActive);
-    } else if (filter === 'inactive') {
-      filtered = filtered.filter(user => !user.isActive);
+    // removed misplaced else if (filter === 'active') ... block
   const filterAndSortUsers = () => {
     let filtered = [...users];
 
