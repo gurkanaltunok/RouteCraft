@@ -1,27 +1,29 @@
 /** @type {import('next').NextConfig} */
 
 const nextConfig = {
-  // Bu ayar, Next.js'in bu paketi özellikle işlemesini sağlar
   transpilePackages: ['react-map-gl', 'mapbox-gl'],
-  // Production build için standalone output
+  
+  // Amplify genellikle kendi build sürecini yönetir, standalone olması sorun yaratmaz 
+  // ama zorunlu da değildir.
   output: process.env.NODE_ENV === 'production' ? 'standalone' : undefined,
+
   env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://www.routecraft.com.tr/login',
+    // BURAYI DÜZELTTİK: Fallback artık API adresini gösteriyor
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://api.routecraft.com.tr',
     NEXT_PUBLIC_MAPBOX_TOKEN: process.env.NEXT_PUBLIC_MAPBOX_TOKEN,
   },
+
   typescript: {
-    // TypeScript hataları olsa bile build'e devam et
     ignoreBuildErrors: true,
   },
   eslint: {
-    // ESLint (yazım kuralları) hatalarını build sırasında yoksay
     ignoreDuringBuilds: true,
   },
-  // Eğer projenizde resimler varsa ve domain hatası alıyorsanız ekleyin:
   images: {
+    // Eğer backend'den gelen resimleri (profil resmi vb.) domain üzerinden 
+    // çekiyorsanız bu ayar hata almanızı önler.
     unoptimized: true,
   },
 };
 
 export default nextConfig;
-
