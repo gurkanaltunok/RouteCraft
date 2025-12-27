@@ -75,6 +75,7 @@ function CreateHikingRoutePageContent() {
     title: '',
     description: '',
     difficulty: 1,
+    isPublic: true,
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -360,6 +361,7 @@ function CreateHikingRoutePageContent() {
         description: formData.description,
         type: 2, // Hike = 2
         difficulty: formData.difficulty,
+        isPublic: formData.isPublic,
         totalDistanceInMeters: currentRouteInfo?.distance || null,
         routePath: coordinates,
         stops: stops,
@@ -433,45 +435,56 @@ function CreateHikingRoutePageContent() {
                     />
                   </div>
 
-                  {/* Difficulty and Save Button */}
-                  <div className="flex items-end gap-3 md:ml-auto">
-                    <div>
-                      <label className="block text-sm font-semibold text-[#1C4633] mb-2">Difficulty</label>
-                      <div className="flex gap-2">
-                        {difficultyOptions.map((option) => {
-                          const isSelected = formData.difficulty === option.value;
-                          const bgColor = difficultyColors[option.value];
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() => setFormData({ ...formData, difficulty: option.value })}
-                              className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
-                                isSelected
-                                  ? 'shadow-lg scale-105 border-2 border-gray-500'
-                                  : 'hover:scale-105 border-2 border-transparent opacity-60 hover:opacity-80'
-                              }`}
-                              style={{
-                                backgroundColor: bgColor,
-                                color: 'white',
-                              }}
-                            >
-                              {option.label}
-                            </button>
-                          );
-                        })}
+                  {/* Difficulty, Public Toggle, and Save Button */}
+                    <div className="flex items-end gap-3 md:ml-auto">
+                      <div>
+                        <label className="block text-sm font-semibold text-[#1C4633] mb-2">Difficulty</label>
+                        <div className="flex gap-2">
+                          {difficultyOptions.map((option) => {
+                            const isSelected = formData.difficulty === option.value;
+                            const bgColor = difficultyColors[option.value];
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => setFormData({ ...formData, difficulty: option.value })}
+                                className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 ${
+                                  isSelected
+                                    ? 'shadow-lg scale-105 border-2 border-gray-500'
+                                    : 'hover:scale-105 border-2 border-transparent opacity-60 hover:opacity-80'
+                                }`}
+                                style={{
+                                  backgroundColor: bgColor,
+                                  color: 'white',
+                                }}
+                              >
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
+                      {/* Public/Private Toggle */}
+                      <div className="flex flex-col items-center">
+                        <label className="block text-sm font-semibold text-[#1C4633] mb-2">Visibility</label>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, isPublic: !formData.isPublic })}
+                          className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 border-2 ${formData.isPublic ? 'bg-green-100 border-green-500 text-green-700' : 'bg-gray-100 border-gray-400 text-gray-600'}`}
+                          title={formData.isPublic ? 'Public route' : 'Private route'}
+                        >
+                          {formData.isPublic ? 'Public' : 'Private'}
+                        </button>
+                      </div>
+                      {/* Submit Button */}
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || waypoints.length < 2}
+                        className="px-6 py-2.5 bg-[#DA922B] text-white rounded-xl hover:bg-[#DA922B]/90 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-semibold shadow-md hover:shadow-lg disabled:hover:shadow-md whitespace-nowrap"
+                      >
+                        {isSubmitting ? 'Saving...' : 'Save Route'}
+                      </button>
                     </div>
-
-                    {/* Submit Button */}
-                    <button
-                      type="submit"
-                      disabled={isSubmitting || waypoints.length < 2}
-                      className="px-6 py-2.5 bg-[#DA922B] text-white rounded-xl hover:bg-[#DA922B]/90 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-semibold shadow-md hover:shadow-lg disabled:hover:shadow-md whitespace-nowrap"
-                    >
-                      {isSubmitting ? 'Saving...' : 'Save Route'}
-                    </button>
-                  </div>
                 </div>
 
                 {/* Route Info Display */}

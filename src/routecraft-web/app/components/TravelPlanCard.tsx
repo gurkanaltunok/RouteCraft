@@ -133,7 +133,7 @@ export default function TravelPlanCard({ travelPlan, showDeleteButton = false, o
             </>
           )}
 
-          {/* Badges Overlay - Top Right */}
+          {/* Badges Overlay - Top Left */}
           <div className="absolute top-4 left-4 flex flex-col gap-2 z-10">
             <span
               className="px-3 py-1.5 rounded-full text-xs font-bold text-white shadow-lg backdrop-blur-sm"
@@ -145,6 +145,12 @@ export default function TravelPlanCard({ travelPlan, showDeleteButton = false, o
             </span>
             <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/90 backdrop-blur-sm text-[#1C4633] shadow-lg">
               {routeTypeLabels[travelPlan.type] || 'Unknown'}
+            </span>
+            <span
+              className={`px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-sm ${travelPlan.isPublic ? 'bg-green-100 text-green-700 border border-green-400' : 'bg-gray-200 text-gray-600 border border-gray-400'}`}
+              title={travelPlan.isPublic ? 'Public route' : 'Private route'}
+            >
+              {travelPlan.isPublic ? 'Public' : 'Private'}
             </span>
           </div>
 

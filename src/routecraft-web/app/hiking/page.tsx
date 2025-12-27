@@ -26,19 +26,13 @@ export default function HikingPage() {
   });
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
-  // Auth kontrolü
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [isAuthenticated, isLoading, router]);
+
 
   // Hiking routes yükle (RouteType.Hike = 2)
   useEffect(() => {
-    if (isAuthenticated) {
-      loadHiking();
-    }
-  }, [isAuthenticated]);
+    // Load hiking routes for both guests and authenticated users
+    loadHiking();
+  }, []);
 
   // Apply filters and search
   useEffect(() => {
@@ -74,6 +68,8 @@ export default function HikingPage() {
       filtered = filtered.filter((plan) => plan.difficulty === filters.difficulty);
     }
 
+    // Sort by average rating descending
+    filtered.sort((a, b) => b.averageRating - a.averageRating);
     setFilteredPlans(filtered);
   }, [searchQuery, travelPlans, filters]);
 
@@ -123,10 +119,7 @@ export default function HikingPage() {
     );
   }
 
-  // Auth kontrolü geçtiyse sayfayı göster
-  if (!isAuthenticated) {
-    return null;
-  }
+
 
   return (
     <div className="min-h-screen bg-[#F4F4F2] flex flex-col">

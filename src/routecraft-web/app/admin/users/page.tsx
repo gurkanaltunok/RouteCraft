@@ -8,7 +8,7 @@ import { adminApi, UserManagementDto } from '@/lib/api/admin';
 import Header from '@/app/components/Header';
 import AdminSidebar from '@/app/components/AdminSidebar';
 import { useToast } from '@/contexts/ToastContext';
-import { formatLocalDateTime, formatLocalDate } from '@/lib/utils/dateUtils';
+import { formatLocalDateTime, formatLocalDate, formatDateGmt2 } from '@/lib/utils/dateUtils';
 
 // SVG Icons
 const CloseIcon = () => (
@@ -67,6 +67,10 @@ export default function AdminUsersPage() {
     }
   };
 
+    else if (filter === 'active') {
+      filtered = filtered.filter(user => user.isActive);
+    } else if (filter === 'inactive') {
+      filtered = filtered.filter(user => !user.isActive);
   const filterAndSortUsers = () => {
     let filtered = [...users];
 
@@ -144,12 +148,12 @@ export default function AdminUsersPage() {
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
-    return formatLocalDateTime(dateString);
+    return formatDateGmt2(dateString);
   };
 
   const formatDateShort = (dateString: string | null) => {
     if (!dateString) return 'N/A';
-    return formatLocalDate(dateString);
+    return formatDateGmt2(dateString, { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const handleSort = (field: typeof sortBy) => {

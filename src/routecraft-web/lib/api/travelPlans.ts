@@ -21,6 +21,7 @@ export interface TravelPlanDto {
   description: string;
   type: number;
   difficulty: number;
+  isPublic: boolean;
   totalDistanceInMeters: number | null;
   totalElevationGainInMeters: number | null;
   averageRating: number;
@@ -39,6 +40,7 @@ export interface CreateTravelPlanRequest {
   description: string;
   type: number;
   difficulty: number;
+  isPublic: boolean;
   totalDistanceInMeters?: number | null;
   totalElevationGainInMeters?: number | null;
   routePath?: CoordinateDto[] | null;

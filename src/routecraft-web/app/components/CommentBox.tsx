@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { commentsApi, TravelPlanCommentDto } from '@/lib/api/comments';
 import { useAuth } from '@/contexts/AuthContext';
-import { getRelativeTime, formatLocalDate } from '@/lib/utils/dateUtils';
+import { getRelativeTime, formatLocalDate, formatDateGmt2 } from '@/lib/utils/dateUtils';
 
 interface CommentBoxProps {
   travelPlanId: number;
@@ -98,15 +98,19 @@ export default function CommentBox({
       setNewComment('');
     } catch (err: any) {
       console.error('Error submitting comment:', err);
-      
       // Handle specific error messages from backend
       let errorMessage = 'An error occurred while submitting the comment.';
-      if (err.response?.data?.message) {
+      const backendMsg = err.response?.data?.message || err.message || '';
+      if (
+        backendMsg.toLowerCase().includes('email') &&
+        backendMsg.toLowerCase().includes('verify')
+      ) {
+        errorMessage = 'You must verify your email address before posting a comment. Please check your inbox for a verification link.';
+      } else if (err.response?.data?.message) {
         errorMessage = err.response.data.message;
       } else if (err.message) {
         errorMessage = err.message;
       }
-      
       setError(errorMessage);
     } finally {
       setIsSubmitting(false);
@@ -122,7 +126,7 @@ export default function CommentBox({
     if (diffInSeconds < 604800) { // Less than 7 days
       return getRelativeTime(dateString);
     } else {
-      return formatLocalDate(dateString, {
+      return formatDateGmt2(dateString, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',

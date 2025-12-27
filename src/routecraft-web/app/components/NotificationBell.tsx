@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { getRelativeTime, formatLocalDate } from '@/lib/utils/dateUtils';
+import { getRelativeTime, formatLocalDate, formatDateGmt2 } from '@/lib/utils/dateUtils';
 
 export default function NotificationBell() {
   const { isAuthenticated } = useAuth();
@@ -199,7 +199,7 @@ export default function NotificationBell() {
     if (days < 7) {
       return getRelativeTime(dateString);
     }
-    return formatLocalDate(dateString);
+    return formatDateGmt2(dateString);
   };
 
   if (!isAuthenticated) return null;

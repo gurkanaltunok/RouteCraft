@@ -82,6 +82,8 @@ function TripsPageContent() {
       filtered = filtered.filter((plan) => plan.difficulty === filters.difficulty);
     }
 
+    // Sort by average rating descending
+    filtered.sort((a, b) => b.averageRating - a.averageRating);
     setFilteredPlans(filtered);
   }, [searchQuery, travelPlans, filters]);
 

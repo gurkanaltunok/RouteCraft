@@ -108,7 +108,7 @@ export default function LandingFooter() {
 
         {/* Copyright */}
         <div className="border-t border-white/10 pt-8 text-center text-sm text-gray-300">
-          <p>&copy; {new Date().getFullYear()} RouteCraft. All rights reserved.</p>
+          <p>&copy; {new Date().toLocaleString('tr-TR', { year: 'numeric', timeZone: 'Europe/Istanbul' })} RouteCraft. All rights reserved.</p>
         </div>
       </div>
     </footer>

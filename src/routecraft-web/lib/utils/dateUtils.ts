@@ -1,4 +1,31 @@
 /**
+ * Convert a date string to GMT+2 (Istanbul) timezone and format
+ * @param dateString - ISO date string (UTC)
+ * @param options - Intl.DateTimeFormatOptions
+ * @returns Formatted date string in GMT+2
+ */
+export function formatDateGmt2(
+  dateString: string,
+  options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }
+): string {
+  try {
+    const date = new Date(dateString);
+    // Istanbul is always GMT+3, but for winter time GMT+2, so use Europe/Istanbul
+    return date.toLocaleString('tr-TR', {
+      ...options,
+      timeZone: 'Europe/Istanbul',
+    });
+  } catch {
+    return dateString;
+  }
+}
+/**
  * Format a date to user's local timezone
  * @param dateString - ISO date string (UTC)
  * @param options - Intl.DateTimeFormatOptions

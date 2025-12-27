@@ -3,11 +3,24 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+
 import { useAuth } from '@/contexts/AuthContext';
 import { adminApi, PendingCommentDto } from '@/lib/api/admin';
 import Header from '@/app/components/Header';
 import AdminSidebar from '@/app/components/AdminSidebar';
+import DeleteConfirmationModal from '@/app/components/DeleteConfirmationModal';
 import { useToast } from '@/contexts/ToastContext';
+import { formatDateGmt2 } from '@/lib/utils/dateUtils';
+  // Modal state for delete/ban actions
+  const [deleteModal, setDeleteModal] = useState<{
+    open: boolean;
+    comment: PendingCommentDto | null;
+  }>({ open: false, comment: null });
+  const [banModal, setBanModal] = useState<{
+    open: boolean;
+    userId: string | null;
+    userName: string | null;
+  }>({ open: false, userId: null, userName: null });
 
 export default function AdminCommentsPage() {
   const { isAuthenticated, isLoading: authLoading, isAdmin } = useAuth();
@@ -100,13 +113,15 @@ export default function AdminCommentsPage() {
     }
   };
 
-  const handleReject = async (comment: PendingCommentDto) => {
+  const handleReject = (comment: PendingCommentDto) => {
     if (processingIds.has(comment.commentID)) return;
+    setDeleteModal({ open: true, comment });
+  };
 
-    if (!confirm('Are you sure you want to delete this comment? It will be removed and not published.')) {
-      return;
-    }
-
+  const confirmReject = async () => {
+    const comment = deleteModal.comment;
+    if (!comment) return;
+    setDeleteModal({ open: false, comment: null });
     try {
       setProcessingIds(prev => new Set(prev).add(comment.commentID));
       await adminApi.rejectComment(comment.commentID, comment.commentType);
@@ -128,13 +143,15 @@ export default function AdminCommentsPage() {
     }
   };
 
-  const handleBanUser = async (userId: string, userName: string) => {
+  const handleBanUser = (userId: string, userName: string) => {
     if (banningUserIds.has(userId)) return;
+    setBanModal({ open: true, userId, userName });
+  };
 
-    if (!confirm(`Are you sure you want to ban user "${userName}"? Their account will be deactivated.`)) {
-      return;
-    }
-
+  const confirmBanUser = async () => {
+    const { userId, userName } = banModal;
+    if (!userId || !userName) return;
+    setBanModal({ open: false, userId: null, userName: null });
     try {
       setBanningUserIds(prev => new Set(prev).add(userId));
       await adminApi.updateUserStatus(userId, false);
@@ -155,6 +172,32 @@ export default function AdminCommentsPage() {
       });
     }
   };
+  // ...existing code...
+  // Modals for delete/ban actions
+  // DeleteConfirmationModal for comment delete
+  // DeleteConfirmationModal for user ban
+      {/* Delete Confirmation Modal for comment delete */}
+      <DeleteConfirmationModal
+        isOpen={deleteModal.open}
+        onClose={() => setDeleteModal({ open: false, comment: null })}
+        onConfirm={confirmReject}
+        title="Delete Comment"
+        message="Are you sure you want to delete this comment? It will be removed and not published."
+        itemName={deleteModal.comment?.text || ''}
+        confirmButtonText="Delete"
+        confirmButtonColor="red"
+      />
+      {/* Delete Confirmation Modal for user ban */}
+      <DeleteConfirmationModal
+        isOpen={banModal.open}
+        onClose={() => setBanModal({ open: false, userId: null, userName: null })}
+        onConfirm={confirmBanUser}
+        title="Ban User"
+        message="Are you sure you want to ban this user? Their account will be deactivated."
+        itemName={banModal.userName || ''}
+        confirmButtonText="Ban User"
+        confirmButtonColor="orange"
+      />
 
   const getToxicityColor = (score: number | null) => {
     if (score === null) return 'bg-gray-100 text-gray-800';
@@ -183,16 +226,7 @@ export default function AdminCommentsPage() {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Europe/Istanbul' // GMT+2
-    });
-  };
+  const formatDate = (dateString: string) => formatDateGmt2(dateString);
 
   const comments = activeTab === 'pending' ? pendingComments : allComments;
 

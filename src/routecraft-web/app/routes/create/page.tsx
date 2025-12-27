@@ -303,6 +303,7 @@ function CreateRoutePageContent() {
     description: '',
     type: defaultType,
     difficulty: 1,
+    isPublic: true,
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -624,6 +625,7 @@ function CreateRoutePageContent() {
 
       const request: CreateTravelPlanRequest = {
         ...formData,
+        isPublic: formData.isPublic,
         totalDistanceInMeters: currentRouteInfo?.distance || null,
         routePath: coordinates,
         stops: stopsDto,
@@ -767,7 +769,7 @@ function CreateRoutePageContent() {
                     />
                   </div>
 
-                  {/* Difficulty and Save Button */}
+                  {/* Difficulty, Public Toggle, and Save Button */}
                   <div className="flex items-end gap-3 md:ml-auto">
                     {/* Difficulty */}
                     <div>
@@ -799,7 +801,18 @@ function CreateRoutePageContent() {
                         })}
                       </div>
                     </div>
-
+                    {/* Public/Private Toggle */}
+                    <div className="flex flex-col items-center">
+                      <label className="block text-sm font-semibold text-[#1C4633] mb-2">Visibility</label>
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, isPublic: !formData.isPublic })}
+                        className={`px-4 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 border-2 ${formData.isPublic ? 'bg-green-100 border-green-500 text-green-700' : 'bg-gray-100 border-gray-400 text-gray-600'}`}
+                        title={formData.isPublic ? 'Public route' : 'Private route'}
+                      >
+                        {formData.isPublic ? 'Public' : 'Private'}
+                      </button>
+                    </div>
                     {/* Submit Button */}
                     <button
                       type="submit"

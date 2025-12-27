@@ -29,24 +29,32 @@ export default function Home() {
     }
   };
 
-  // Fetch trending hiking routes
+  // Fetch trending trip and hiking routes (top 2 each by rating)
   useEffect(() => {
     const loadTrendingRoutes = async () => {
       try {
         setIsLoadingTrending(true);
-        // Fetch hiking routes (RouteType.Hike = 2)
-        const allHikingRoutes = await travelPlansApi.getByType(2);
-        
-        // Shuffle array using Fisher-Yates algorithm
-        const shuffled = [...allHikingRoutes];
-        for (let i = shuffled.length - 1; i > 0; i--) {
+        // Fetch trip routes (type 1) and hiking routes (type 2)
+        const [allTripRoutes, allHikingRoutes] = await Promise.all([
+          travelPlansApi.getByType(1),
+          travelPlansApi.getByType(2),
+        ]);
+
+        // Sort by average rating descending
+        const topTrips = [...allTripRoutes]
+          .sort((a, b) => b.averageRating - a.averageRating)
+          .slice(0, 2);
+        const topHiking = [...allHikingRoutes]
+          .sort((a, b) => b.averageRating - a.averageRating)
+          .slice(0, 2);
+
+        // Combine and shuffle for variety
+        const combined = [...topTrips, ...topHiking];
+        for (let i = combined.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          [combined[i], combined[j]] = [combined[j], combined[i]];
         }
-        
-        // Select first 4 routes
-        const selected = shuffled.slice(0, 4);
-        setTrendingRoutes(selected);
+        setTrendingRoutes(combined);
       } catch (error) {
         console.error('Error loading trending routes:', error);
         setTrendingRoutes([]);
@@ -54,7 +62,6 @@ export default function Home() {
         setIsLoadingTrending(false);
       }
     };
-
     loadTrendingRoutes();
   }, []);
 

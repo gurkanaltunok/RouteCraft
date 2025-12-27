@@ -82,21 +82,25 @@ export default function RegisterPage() {
       <div className="max-w-md w-full">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-block bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-[#1C4633]/10">
-            <div className="flex items-center justify-center gap-0">
-              <div className="w-12 h-12 flex items-center justify-center overflow-hidden">
-                <img 
-                  src="/logo.png" 
-                  alt="RouteCraft Logo" 
-                  className="w-full h-full object-contain"
-                />
+          <Link href="/" passHref legacyBehavior>
+            <a tabIndex={0} aria-label="Go to homepage">
+              <div className="inline-block bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-[#1C4633]/10 cursor-pointer hover:shadow-xl transition-shadow">
+                <div className="flex items-center justify-center gap-0">
+                  <div className="w-12 h-12 flex items-center justify-center overflow-hidden">
+                    <img 
+                      src="/logo.png" 
+                      alt="RouteCraft Logo" 
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <h1 className="text-4xl font-bold mb-0">
+                    <span className="text-[#1C4633]">oute</span>
+                    <span className="text-[#DA922B]">Craft</span>
+                  </h1>
+                </div>
               </div>
-              <h1 className="text-4xl font-bold mb-0">
-                <span className="text-[#1C4633]">oute</span>
-                <span className="text-[#DA922B]">Craft</span>
-              </h1>
-            </div>
-          </div>
+            </a>
+          </Link>
           <p className="text-gray-600 mt-4">Create your account and start exploring</p>
         </div>
 

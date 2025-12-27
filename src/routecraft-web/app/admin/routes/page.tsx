@@ -383,7 +383,11 @@ export default function AdminRoutesPage() {
                   </tr>
                 ) : (
                   routes.map((route) => (
-                    <tr key={route.travelPlanID} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={route.travelPlanID}
+                      className="hover:bg-gray-50 transition-colors cursor-pointer"
+                      onClick={() => router.push(`/routes/${route.travelPlanID}`)}
+                    >
                       <td className="px-6 py-4">
                         <div>
                           <div className="text-sm font-medium text-gray-900">{route.title}</div>

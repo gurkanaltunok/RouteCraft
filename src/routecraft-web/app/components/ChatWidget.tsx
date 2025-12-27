@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { chatApi, ChatMessageDto, PrivateChatDto, GroupChatDto } from '@/lib/api/chat';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { formatDateGmt2 } from '@/lib/utils/dateUtils';
 
 type ChatTab = 'private' | 'group';
 type SelectedChat = PrivateChatDto | GroupChatDto | null;
@@ -211,12 +212,7 @@ export default function ChatWidget() {
     if (minutes < 1) return 'Just now';
     if (minutes < 60) return `${minutes}m`;
     if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
-    
-    return date.toLocaleDateString('en-US', { 
-      day: 'numeric', 
-      month: 'short',
-      timeZone: 'Europe/Istanbul' // GMT+2
-    });
+    return formatDateGmt2(dateString, { day: 'numeric', month: 'short' });
   };
 
   const getImageUrl = (imageUrl?: string) => {
