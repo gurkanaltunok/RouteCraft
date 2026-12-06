@@ -31,7 +31,6 @@ Bu proje, **Girne Amerikan Üniversitesi (GAÜ) Bilgisayar Mühendisliği Bölü
 | Rol | İsim |
 |---|---|
 | 👨‍💻 Geliştirici | **Oğuz Gürkan ALTUNOK** |
-| 👨‍💻 Geliştirici | **Ali Can ALTUN** |
 | 👨‍💻 Geliştirici | **Özgür EVECEN** |
 | 👨‍🏫 Danışman | **Elvin BACI** |
 
@@ -263,7 +262,6 @@ This project was developed as a graduation project for the **Computer Engineerin
 | Role | Name |
 |---|---|
 | 👨‍💻 Developer | **Oğuz Gürkan ALTUNOK** |
-| 👨‍💻 Developer | **Ali Can ALTUN** |
 | 👨‍💻 Developer | **Özgür EVECEN** |
 | 👨‍🏫 Supervisor | **Elvin BACI** |
 
@@ -464,7 +462,7 @@ The following API keys are required to run the project:
 
 This project is proprietary and closed-source.
 
-**Copyright © 2026 Oğuz Gürkan ALTUNOK, Ali Can ALTUN, Özgür EVECEN.**
+**Copyright © 2026 Oğuz Gürkan ALTUNOK, Özgür EVECEN.**
 
 All Rights Reserved. You may not copy, reproduce, distribute, publish, display, perform, modify, create derivative works, transmit, or in any way exploit any part of this project without explicit permission from the authors. See the [LICENSE](LICENSE) file for more information.
 
