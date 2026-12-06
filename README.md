@@ -231,7 +231,7 @@ Projeyi çalıştırmak için aşağıdaki API anahtarlarına ihtiyacınız vard
 
 Bu proje tescilli ve kapalı kaynaklıdır.
 
-**Copyright © 2026 Oğuz Gürkan ALTUNOK, Ali Can ALTUN, Özgür EVECEN.**
+**Copyright © 2026 Oğuz Gürkan ALTUNOK, Özgür EVECEN.**
 
 Tüm hakları saklıdır. Yazarların açık izni olmadan bu projenin herhangi bir kısmını kopyalayamaz, çoğaltamaz, dağıtamaz, yayınlayamaz veya değiştiremezsiniz. Daha fazla bilgi için [LICENSE](LICENSE) dosyasına bakınız.
 
